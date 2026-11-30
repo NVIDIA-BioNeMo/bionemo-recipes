@@ -45,8 +45,8 @@ Application-specific Python belongs in one module. The reference is
 For one image per question, follow the LLaVA example’s prompt, target, and
 ground-truth record. For conversations that interleave text with several
 encoder inputs, use the typed content blocks shown in the
-[genetics](../genetics/README.md#input-format-and-model-wiring) or
-[chemistry](../chemistry/README.md#input-format-and-model-wiring) example.
+[genetics](../genetics/README.md#use-your-own-sequences) or
+[chemistry](../chemistry/README.md#use-your-own-molecules) example.
 
 You also provide an AutoModel config for alignment and SFT, plus a NeMo RL
 config if you use GRPO. The example uses the package's NumPy-backed feature

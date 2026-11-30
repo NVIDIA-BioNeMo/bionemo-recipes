@@ -125,7 +125,9 @@ For GRPO inference, merge the trained LoRA adapter into its SFT donor, then
 pass that consolidated model directory with `--model`. See the [shared inference notes](../README.md#inference-with-prepared-dna-or-smiles-features)
 for preparing new inputs and choosing a GPU count.
 
-## Input format and model wiring
+<a id="input-format-and-model-wiring"></a>
+
+## Use your own sequences
 
 Each JSONL record uses a chat message with interleaved content blocks:
 
@@ -142,6 +144,26 @@ Each JSONL record uses a chat message with interleaved content blocks:
   "answer": "6"
 }
 ```
+
+Put one record per line in `data/my-sequences.jsonl`. Give each record a unique
+`sample_id`. In `messages`, place each DNA sequence where it belongs in the
+conversation, using uppercase A/C/G/T/N. Set `answer` to the value to score.
+Use the optional `target` field to supply a different training response.
+Text-only turns and prior assistant messages can stay in the conversation.
+
+With the Evo 2 endpoint running, prepare the records in a fresh directory:
+
+```bash
+python prepare.py --config configs/alignment.yaml --input data/my-sequences.jsonl --output artifacts/my-sequences
+```
+
+Point each stage’s manifest and feature-cache paths at the files in
+`artifacts/my-sequences/`. If you change encoders or pooling, match the
+projector input width and pooling window across preparation and training.
+The GRPO config allows eight DNA blocks per prompt by default. Increase
+`limit_mm_per_prompt.dna` if your questions use more. [Encoder settings](#setup)
+
+### Implementation notes
 
 Each `dna` block supplies both a raw encoder input and its position in the
 prompt. The block stores only the raw sequence; it does not store an encoded
@@ -186,15 +208,7 @@ Preparation preserves optional `target` and `chat_template_kwargs`; it defaults
 the thinking flag from whether a reasoning field is supplied. GRPO retains
 per-record settings while the exact-answer reward scores only the final answer.
 
-To supply your own examples, keep the raw JSONL fields `sample_id`, `messages`,
-and `answer`. IDs must be unique. Messages retain their roles and order,
-including prior assistant turns. Content can be a plain text string or a list of
-text and `dna` blocks; each `sequence` must contain only uppercase A/C/G/T/N.
-Text-only records are supported. The GRPO config admits up to eight sequence
-blocks per prompt through vLLM's `limit_mm_per_prompt.dna`; override that
-upstream setting for larger prompts. The separate `answer` is the ground-truth value to score; `target` optionally
-overrides the default `\boxed{...}` training response; prior assistant messages remain context. Prepared
-manifests and caches go under ignored `artifacts/data/`. The cache header
+By default, prepared manifests and caches go under `artifacts/data/`. The cache header
 records the raw dataset hash and requested encoder layer/pooling; feature
 digests identify the returned values. Optional `--encoder-model` and `--encoder-revision` flags
 record your declared model version in the header and cache contract. Omitted

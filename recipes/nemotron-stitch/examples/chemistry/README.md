@@ -102,7 +102,9 @@ To use full-decoder GRPO weights, pass the GRPO checkpoint's consolidated
 model directory with `--model`. See the [shared inference notes](../README.md#inference-with-prepared-dna-or-smiles-features)
 for preparing new inputs and choosing a GPU count.
 
-## Input format and model wiring
+<a id="input-format-and-model-wiring"></a>
+
+## Use your own molecules
 
 Each JSONL record uses the same chat structure as the genetics example:
 
@@ -119,6 +121,23 @@ Each JSONL record uses the same chat structure as the genetics example:
   "answer": "4"
 }
 ```
+
+Put one record per line in `data/my-molecules.jsonl`. Give each record a unique
+`sample_id`. In `messages`, put each SMILES string in its own `molecule` block
+and follow it with the question as shown above. Set `answer` to the value to
+score. Text-only turns and prior assistant messages can stay in the conversation.
+
+With the KERMT endpoint running, prepare the records in a fresh directory:
+
+```bash
+python prepare.py --input data/my-molecules.jsonl --output artifacts/my-molecules
+```
+
+Point each stage’s manifest and feature-cache paths at the files in
+`artifacts/my-molecules/`. Preparation derives the atom and bond indices from
+SMILES, so the example record above contains all the molecular data you supply.
+
+### Implementation notes
 
 For `CC`, the prepared molecule block renders as:
 
@@ -224,12 +243,7 @@ vectors into bare placeholder slots; the molecule boundaries remain in the
 prompt text, so no per-slot start/end pairs are added. KERMT is never run inside
 vLLM.
 
-For your own examples, keep raw JSONL fields `sample_id`, `messages`, and
-`answer`. IDs must be unique. Messages retain their roles and order, including
-prior assistant turns. Content can be a plain text string or a list of text and
-`molecule` blocks carrying `smiles`. Text-only turns and records are supported.
-The separate `answer` supplies the next assistant response to train or score.
-Prepared manifests and checksummed caches live under ignored `artifacts/data/`.
+By default, prepared manifests and checksummed caches go under `artifacts/data/`.
 The header records the raw dataset hash and requested layers; returned feature
 digests identify the values. Optional `--encoder-model` and `--encoder-revision` flags
 record your declared model version in the header and cache contract. Omitted
