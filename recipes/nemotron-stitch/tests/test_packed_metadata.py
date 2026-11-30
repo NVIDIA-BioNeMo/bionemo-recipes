@@ -20,6 +20,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shlex
 from pathlib import Path
 
 import numpy as np
@@ -147,9 +148,16 @@ def test_packed_custom_collator_drift_is_rejected(tmp_path, field):
         packed[0]
 
 
-def test_documented_sanity_overrides_reach_native_parser():
-    text = (ROOT / "examples/README.md").read_text()
-    arguments = re.findall(r"--(?:dataset|step_scheduler)\.[^\s\\]+", text)
+@pytest.mark.parametrize("domain", ["genetics", "chemistry"])
+@pytest.mark.parametrize("stage", ["alignment", "sft"])
+def test_documented_sanity_overrides_reach_native_parser(domain, stage):
+    text = (ROOT / "examples" / domain / "README.md").read_text()
+    commands = [
+        shlex.split(snippet.replace("\\\n", "")) for snippet in re.findall(r"```bash\n(torchrun .*?)\n```", text, re.S)
+    ]
+    config = f"configs/{stage}.yaml"
+    (command,) = [command for command in commands if config in command]
+    arguments = command[command.index(config) + 1 :]
     expected = {
         "step_scheduler.max_steps=3",
         "step_scheduler.num_epochs=1000",
@@ -157,11 +165,11 @@ def test_documented_sanity_overrides_reach_native_parser():
         "step_scheduler.save_checkpoint_every_epoch=false",
         "dataset.manifest_path=artifacts/data/manifest-sanity.jsonl",
     }
-    assert {argument[2:] for argument in arguments} == expected
+    assert set(arguments) == {f"--{argument}" for argument in expected}
     pytest.importorskip("nemo_automodel")
     from nemo_automodel.components.config._arg_parser import parse_cli_argv
 
-    _, overrides = parse_cli_argv(default_cfg_path="configs/sft.yaml", argv=arguments)
+    _, overrides = parse_cli_argv(default_cfg_path=config, argv=arguments)
     assert set(overrides) == expected
 
 
