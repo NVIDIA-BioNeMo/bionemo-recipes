@@ -1,26 +1,30 @@
 # Chemistry: SMILES features into Nemotron
 
-Start with [data/sanity.jsonl](data/sanity.jsonl): eight heavy-atom-count
-questions over simple SMILES strings, including a molecule with no bonds and a
-prompt with two molecules. [prepare.py](prepare.py) sends raw SMILES to a KERMT
-perception endpoint and builds the feature cache and all three stage manifests.
-RDKit 2025.9.1 canonicalizes the encoder input and supplies its atom/bond
-indices during preparation; learned featurization stays in the endpoint. The
-shared image installs RDKit. In another environment, install this example with
-its `[preparation]` extra.
+This example connects a KERMT molecular encoder to Nemotron. Start with the
+eight [sample questions](data/sanity.jsonl). One asks for the total number of
+heavy atoms across two molecules, so you can follow how both inputs reach the
+model and check the answer by hand.
 
 ## Setup
 
-Use a [deployed KERMT service](../README.md#connect-to-the-encoders).
-The endpoint must support `molecule_fingerprint`,
-`atom_concat`, `bond_from_atom`, and `bond_from_bond`, all without pooling.
-Follow the [shared image setup](../README.md#build-the-training-environment)
-and [training shell instructions](../README.md#prepare-and-train) with
-`example=chemistry`. Download the pinned Lightning checkpoint in that shell.
-Run the commands below from `examples/chemistry`, the container's working
-directory for this example.
+The documented alignment run uses eight GPUs. You also need a KERMT service
+that returns unpooled `molecule_fingerprint`, `atom_concat`, `bond_from_atom`,
+and `bond_from_bond` features.
 
-Set `KERMT_URL` and optionally `KERMT_TOKEN` before starting the training shell.
+1. [Connect to your KERMT service](../README.md#connect-to-the-encoders).
+   Set `KERMT_URL` and, if required, `KERMT_TOKEN`.
+2. [Build the training image](../README.md#build-the-training-environment).
+   It includes RDKit for converting SMILES strings to the atom and bond indices
+   used during preparation.
+3. [Open the training shell](../README.md#prepare-and-train) with
+   `example=chemistry` and download the pinned Lightning checkpoint there.
+4. Run the preparation command below from `examples/chemistry` inside the
+   container. Once it saves the features, you can release any GPU you allocated
+   to the encoder.
+5. [Create the repeated sanity manifest](../README.md#bundled-data-sanity-run),
+   then continue to [alignment](#1-alignment) and [SFT](#2-sft). You can
+   [try inference](#4-inference) with the SFT model or continue training with
+   [GRPO](#3-grpo).
 
 ```bash
 python prepare.py
@@ -53,10 +57,20 @@ torchrun --nproc-per-node 8 -m nemo_automodel.cli.app configs/sft.yaml \
   --step_scheduler.ckpt_every_steps=3 --step_scheduler.save_checkpoint_every_epoch=false
 ```
 
-For production alignment and SFT, point the configs at your prepared manifests
-and launch the same configs with their training budgets.
+For a full run, point the configs at your prepared manifests and omit the
+sanity overrides. The indexed chemistry recipe uses eight packs per update, with up to 16,384
+tokens per pack. Alignment runs for 705 updates (21 warmup, peak learning rate
+3e-3). SFT runs for 1,410 updates (42 warmup, peak learning rate 1e-5).
 
 ## 3. GRPO
+
+The [default config](configs/grpo.yaml) trains the full decoder on two nodes
+with eight H100s each. Each update samples eight responses for each of 24
+prompts, with up to 1,024 new tokens per response. The learning rate is 1e-6
+and the KL coefficient is 0.01. vLLM uses two-way tensor and expert
+parallelism. [grpo-full.yaml](configs/grpo-full.yaml) selects the same settings.
+
+Set `STITCH_SFT_MODEL` to use another consolidated SFT decoder.
 
 Join two eight-GPU nodes to the [shared Ray cluster](../README.md#grpo),
 then run the command once from the head node. The config loads the consolidated
@@ -198,7 +212,7 @@ order and placeholder order must agree within each branch.
 
 The configs are [alignment](configs/alignment.yaml), [SFT](configs/sft.yaml),
 and [GRPO](configs/grpo.yaml), using the indexed full-parameter production
-settings documented in the [shared guide](../README.md). Both supervised stages
+settings described above. Both supervised stages
 use one THD pack per microbatch. Per-record thinking settings are retained. The small collator calls Stitch's public feature collator
 once per branch to retain its padding, shifted-label, flat-index, and slot-count
 validation. Malformed shapes and incompatible geometry raise.
@@ -231,12 +245,9 @@ pack budget. Optional `target`, `reasoning_content`, and `chat_template_kwargs`
 are preserved by preparation; two bundled records demonstrate short reasoning.
 The same small dataset remains shared across stages.
 
-GRPO freezes the three SFT projectors and trains the full decoder by default,
-using the qualified two-node layout and optimization settings. The inherited
-`configs/grpo-full.yaml` is an alias of that default. NeMo RL's built-in boxed
-answer verifier runs with zero format bonus, so MC reward is final-letter
-accuracy. Bounded qualification and dataset conversion live in the demos
-repository; the updated examples have not completed a new end-to-end campaign.
+The boxed-answer verifier scores the final answer with no format bonus.
+Dataset conversion and bounded qualification runs live in the demos
+repository. The updated example still awaits a new end-to-end run.
 
 Prepared data from the previous count-only renderer must be regenerated into a
 new output directory: molecule blocks now require canonical bond endpoints.

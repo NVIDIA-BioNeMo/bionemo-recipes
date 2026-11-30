@@ -1,29 +1,36 @@
 # Genetics: DNA features into Nemotron
 
-Start with [data/sanity.jsonl](data/sanity.jsonl): eight hand-authored
-base-count questions over synthetic ATCG sequences, including a prompt with two
-sequences. [prepare.py](prepare.py) sends the raw sequences to an Evo2
-perception endpoint and builds the feature cache and all three stage manifests.
-No biological data download or corpus builder is needed.
+How do you ask a language model a question about two DNA sequences? This
+example uses Evo 2 to encode each sequence and places its features next to
+the corresponding text in the question. The eight [sample records](data/sanity.jsonl)
+ask for base counts so you can follow the inputs and check the answers by hand.
+
+The launch post describes a larger gene annotation experiment evaluated on
+[GeneAnnotationBench](https://huggingface.co/datasets/nvidia/GeneAnnotationBench).
+The full training corpus for that experiment is outside this release. Use the
+small example here to check the training path, then supply sequences, questions,
+and a held-out benchmark suited to your own task.
 
 ## Setup
 
-Start the public [Evo 2 perception container on NGC](https://catalog.ngc.nvidia.com/orgs/nvidia/clara/containers/evo2-embed/-)
-(`nvcr.io/nvidia/clara/evo2-embed:0.1.0`) using the
-[encoder launch command](../README.md#connect-to-the-encoders). Follow the
-[shared image setup](../README.md#build-the-training-environment) and
-[training shell instructions](../README.md#prepare-and-train) with
-`example=genetics`. Download the pinned Lightning checkpoint in that shell.
-Run the commands below from `examples/genetics`, the container's working
-directory for this example.
+The documented alignment run uses eight GPUs and requires an AutoModel base
+image that supports equal-pack loss normalization. The stock CI image rejects
+that setting. Choose a compatible base with the current `AutomodelPolicyWorker`
+interpreter layout before building the training image.
 
-Production-default mean-loss alignment requires AutoModel equal-pack loss normalization support; the
-shared Dockerfile's stock CI base rejects that loss configuration. Supply a
-compatible base carrying the fix through `--build-arg BASE_IMAGE=...`. The base
-must use the current `AutomodelPolicyWorker` interpreter layout; historical
-`DTensorPolicyWorkerV2` campaign images cannot be substituted directly.
-
-Set `EVO2_URL` and optionally `EVO2_TOKEN` before starting the training shell.
+1. [Start the Evo 2 encoder](../README.md#connect-to-the-encoders) on a supported
+   Hopper GPU. Set `EVO2_URL` and, if required, `EVO2_TOKEN`.
+2. [Build the training image](../README.md#build-the-training-environment)
+   with `--build-arg BASE_IMAGE=...` pointing to your compatible base.
+3. [Open the training shell](../README.md#prepare-and-train) with
+   `example=genetics` and download the pinned Lightning checkpoint there.
+4. Run the preparation command below from `examples/genetics` inside the
+   container. Once it saves the features, you can release any GPU you allocated
+   to the encoder.
+5. [Create the repeated sanity manifest](../README.md#bundled-data-sanity-run),
+   then continue to [alignment](#1-alignment) and [SFT](#2-sft). You can
+   [try inference](#4-inference) with the SFT model or continue training with
+   [GRPO](#3-grpo).
 
 ```bash
 python prepare.py --config configs/alignment.yaml
@@ -70,10 +77,24 @@ torchrun --nproc-per-node 8 -m nemo_automodel.cli.app configs/sft.yaml \
   --step_scheduler.ckpt_every_steps=3 --step_scheduler.save_checkpoint_every_epoch=false
 ```
 
-For production alignment and SFT, point the configs at your prepared manifests
-and launch the same configs with their training budgets.
+For a full run, point the configs at your prepared manifests and omit the
+sanity overrides. Lightning and Super use 16 packs per update, with up to 4,096 tokens per
+pack. Alignment runs for 2,000 updates (60 warmup, peak learning rate 3e-3).
+Lightning SFT runs for 5,000 updates (250 warmup) and Super SFT for 4,945
+updates (248 warmup), both at a peak learning rate of 1e-5. The reference SFT
+runs used padded samples, so packing changes how many tokens each update sees.
 
 ## 3. GRPO
+
+The [default config](configs/grpo.yaml) adds a fresh rank-128 LoRA adapter to
+the consolidated SFT decoder. Each update samples eight responses for each of
+256 prompts, with up to 512 new tokens per response. The learning rate reaches
+1e-6 after three warmup updates and the KL coefficient is 1e-4. Across four
+eight-GPU nodes, the policy uses eight-way expert and four-way data parallelism.
+Generation uses eight-way expert parallelism. For full-decoder training, use
+[grpo-full.yaml](configs/grpo-full.yaml).
+
+Set `STITCH_SFT_MODEL` to use another consolidated SFT decoder.
 
 Join four eight-GPU nodes to the [shared Ray cluster](../README.md#grpo),
 then run the command once from the head node. The config loads the consolidated
@@ -87,9 +108,8 @@ python -m nemotron_stitch.nemo_rl.runner --config configs/grpo.yaml \
   checkpointing.save_period=1
 ```
 
-The Lightning policy uses EP8 with `dp_replicate_size: 1`. The smoke override
-also disables dynamic sampling so uniform rewards on a barely trained donor
-cannot exhaust the generation cap before an update.
+The short run disables dynamic sampling so it can finish an update even
+if the SFT model receives the same reward for every response.
 
 GRPO writes checkpoints under `outputs/grpo/checkpoints/`. For production
 training, launch the same config with its rollout batch and training budget

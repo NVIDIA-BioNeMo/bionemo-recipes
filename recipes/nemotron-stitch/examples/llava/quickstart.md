@@ -42,6 +42,12 @@ Application-specific Python belongs in one module. The reference is
 - base-model registration; and
 - projected-token registration for vLLM.
 
+For one image per question, follow the LLaVA example’s prompt, target, and
+ground-truth record. For conversations that interleave text with several
+encoder inputs, use the typed content blocks shown in the
+[genetics](../genetics/README.md#input-format-and-model-wiring) or
+[chemistry](../chemistry/README.md#input-format-and-model-wiring) example.
+
 You also provide an AutoModel config for alignment and SFT, plus a NeMo RL
 config if you use GRPO. The example uses the package's NumPy-backed feature
 cache, dataset, and collator. Applications with another storage format can
@@ -62,8 +68,9 @@ You need:
 - Descriptive examples for alignment and task-style question/answer examples
   for SFT.
 
-The example's 64-row slices and short schedules are integration smoke tests,
-not useful training settings.
+The image example uses 64 training and 16 validation records per stage to
+check the integration. For your application, train on representative inputs
+and reserve a separate benchmark that measures the behavior you care about.
 
 GRPO is optional. Add it only when generated answers can be scored
 automatically, such as by comparing them with exact numeric answers.
