@@ -189,6 +189,14 @@ def test_grpo_upstream_config_composes_with_sft_contract(domain, monkeypatch):
     )
 
 
+@pytest.mark.parametrize("stage", ["alignment", "alignment-super"])
+def test_gene_alignment_uses_token_sum(stage):
+    import yaml
+
+    config = Path(__file__).resolve().parents[1] / "examples/genetics/configs" / f"{stage}.yaml"
+    assert yaml.safe_load(config.read_text())["loss_fn"]["reduction"] == "sum"
+
+
 @pytest.mark.parametrize("domain", ["genetics", "chemistry"])
 @pytest.mark.parametrize("stage", ["alignment", "sft"])
 def test_supervised_fused_loss_constructs(domain, stage):
@@ -207,7 +215,7 @@ def test_supervised_fused_loss_constructs(domain, stage):
     hidden = torch.randn(2, 5, 64, device="cuda", dtype=torch.bfloat16, requires_grad=True)
     weight = torch.randn(128, 64, device="cuda", dtype=torch.bfloat16, requires_grad=True)
     labels = torch.tensor([[7, 8, 9, -100, -100], [2, 3, 4, 5, 6]], device="cuda")
-    loss = criterion(hidden, labels, weight)
+    loss = criterion(hidden, labels, weight, num_label_tokens=(labels != -100).sum().item())
     assert torch.isfinite(loss)
     loss.backward()
     assert torch.isfinite(hidden.grad).all()

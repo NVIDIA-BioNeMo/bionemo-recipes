@@ -1,93 +1,15 @@
-# Minimal LLaVA example
+# LLaVA walkthrough
 
-A small, reproducible vertical slice that adds a frozen CLIP encoder and a
-LLaVA-style projector to several base models, then runs all three
-post-training stages end to end. The qualified control is text-only
-Nemotron-3-Nano-4B. The Qwen paths demonstrate the same seams with non-NVIDIA
-bases: dense Qwen3.5-4B and Qwen3.6-35B-A3B using AutoModel's native MoE
-backend. Both keep Qwen's built-in vision tower frozen and unused.
+Connect a frozen CLIP image encoder to Nemotron 3 Nano 4B, then ask the model
+a question about an image you supply. You’ll train the projector, fine-tune
+the language model with a LoRA adapter, and use both to generate an answer
+with vLLM. The small dataset lets you check each handoff. Answer accuracy on
+new images depends on the training data you choose for your task.
 
-1. **alignment** — train only the image projector (`mlp2x_gelu`, 768 → the
-   base model's hidden width) against the frozen language model;
-2. **SFT** — warm-start the projector from the alignment artifact and train
-   it jointly with a LoRA adapter on the language model's attention and
-   mamba-input projections, plus the shared expert on the MoE target — every
-   projection family that survives the GRPO handoff; the SFT configs document
-   the excluded ones (the LLaVA finetune stage); and
-3. **GRPO** — warm-start SFT's projector and LoRA adapter and keep updating
-   only the adapter, so the whole recipe carries a single adapter, never a
-   merged copy. The opt-in
-   [`grpo-trainable-projector.yaml`](configs/grpo-trainable-projector.yaml)
-   variant trains the projector jointly with the adapter instead; see
-   [the variant's contract](#grpo-with-a-trainable-projector).
-
-### DPO preference demonstration
-
-The optional [`configs/dpo.yaml`](configs/dpo.yaml) exercises preference
-training with the same frozen CLIP features and SFT projector/LoRA handoff.
-It makes deterministic chosen/rejected pairs from the CLEVR manifest: the
-recorded numeric answer is chosen, and the next integer is rejected. This is
-an integration demonstration, not a preference-quality experiment. After data
-preparation and SFT, run from `/opt/stitch/examples/llava`:
-
-```bash
-python -c 'from llava_example import prepare_dpo_preferences; print(prepare_dpo_preferences())'
-python run_dpo.py --config configs/dpo.yaml
-```
-
-[`run_dpo.py`](run_dpo.py) selects the package's U-54 DPO launcher, which calls
-NeMo RL's public `setup_preference_data(..., processor_fn=...)` and its
-unchanged DPO setup and training functions. The package processor loads one raw feature tensor per
-pair, attaches it independently to the chosen and rejected message logs, and
-rejects a branch whose placeholder count differs from the feature count. The
-stock preference collator interleaves the branches and carries their packed
-feature tensors in that order. The feature loader is a callback: it can read a
-cache, run a local encoder, or call a service, provided it returns a nonempty
-`[tokens, hidden]` tensor and keeps the two branches aligned with the prompt.
-An online source should be pinned and deterministic across reference and
-policy passes.
-
-NeMo RL already has a VLM preference processor for supported image processors
-and a multimodal-capable DPO collator. Its pinned DPO launcher chooses the text
-processor and has no configuration key to select the VLM processor or an
-external one. U-54 tracks that launcher seam; the LLaVA entry point is
-temporary until NeMo RL exposes processor selection. The two-pair data path
-has been checked against NeMo RL `4d969c93`; a DPO model update has not yet
-been qualified for this example.
-
-Serving is part of the design. GRPO's rollout engine is plain vLLM: at every
-update the current adapter is merged into the base weights and refit into the
-running engine (CUDA-IPC colocated, NCCL across two GPUs), and each prompt's
-image reaches vLLM as 49 already-projected soft tokens — the projector
-(frozen again at this stage) runs in the rollout data path over cached CLIP
-features. The CLIP encoder runs once per training row during preparation, not
-inside training or GRPO rollouts. vLLM never imports CLIP, sees a raw image, or
-holds a separate adapter object. Inference on a new image runs the same frozen
-encoder once before calling vLLM.
-
-Everything modality-neutral — preparation, cache, dataset, collator, projector,
-scatter, artifact codec, training recipe, RL transport, and workers — is in the
-[`nemotron-stitch`](../../README.md) package. The common application code is
-[`llava_example.py`](llava_example.py): encoder and dataset access, row
-normalization, and the Nemotron bindings. [`llava_qwen.py`](llava_qwen.py) is
-the small Qwen-specific model-registration boundary. Configs hold the
-values their frameworks consume directly — model/projector construction,
-token IDs, LoRA settings, paths, and resources. Shapes, per-row token counts,
-and artifact provenance are not duplicated into YAML. Scripts run or qualify
-the example but contain no application contract to copy.
-
-**Adding your own modality?** Read [`quickstart.md`](quickstart.md) first: it
-walks the three stages with the exact pieces you would change, written for
-domain scientists rather than framework experts.
-
-| Role                        | Selection                                                                                                                            | Pinned revision                            |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------ |
-| Language model (4B control) | `nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16`                                                                                              | `dfaf35de3e30f1867dd8dbc38a7fc9fb52d3914f` |
-| Language model (non-NVIDIA) | `Qwen/Qwen3.5-4B`                                                                                                                    | `851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a` |
-| Language model (MoE smoke)  | `Qwen/Qwen3.6-35B-A3B`                                                                                                               | `995ad96eacd98c81ed38be0c5b274b04031597b0` |
-| Language model (target)     | `nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16`                                                                                  | `b3caaabed0263651a17dc1f2d4ce97e794f76c44` |
-| Frozen encoder              | `openai/clip-vit-base-patch32`                                                                                                       | `3d74acf9a28c67741b2f4f2ea7635f0aaf6f0268` |
-| Data                        | `lmms-lab/LLaVA-OneVision-Data`, configurations `diagram_image_to_text(cauldron)` (alignment) and `CLEVR-Math(MathV360K)` (SFT/GRPO) | `7ca5e5bf8b2006d5dfa0549756198474f0897f63` |
+To follow the tested single-GPU walkthrough, you need an NVIDIA GPU with at
+least 80 GB of memory, Docker with GPU support, and access to the model and
+dataset downloads. To use this pattern for another input type, follow the
+[guide to adapting the example](quickstart.md).
 
 ## Data terms
 
@@ -151,31 +73,139 @@ docker exec llava-example hf download openai/clip-vit-base-patch32 \
 docker exec llava-example python -m llava_example
 ```
 
-Preparation streams a bounded sample (the `PARTITIONS` table in
-`llava_example.py`: valid-row ordinals 0–79 per training configuration, plus
-80–159 for the GRPO slice; scan capped at 512 rows), runs the frozen CLIP
-encoder once, and retains only the package feature cache plus a JSONL manifest — no
-image files. It writes `outputs/data/{feature-cache,manifest.jsonl,...}`,
-streams through a preparation-owned temporary datasets cache, and never
-touches your global one. Budgets: 512 MiB transient, 64 MiB retained
-(measured: 36.5 MB retained). The Nemotron targets share `outputs/data`.
-Qwen uses `outputs/data-qwen` because its tokenizer needs a different set of
-single-token sentinels. Pass those values and the output path directly to the
-same preparation entry point; the underlying CLIP features and row selection
-are otherwise identical.
+Preparation selects 64 training and 16 validation examples per stage.
+Alignment uses image descriptions. SFT and GRPO use separate slices of
+CLEVR-Math counting questions. CLIP encodes each image once, and the
+training stages read the saved features from `outputs/data/`.
 
-## Training
+<a id="training"></a>
 
-The 4B control's three stages run on one GPU with at least 80 GB HBM:
+## 1. Alignment
+
+The 4B control runs on one GPU with at least 80 GB HBM. Alignment trains the
+projector and exports it to `outputs/alignment/projector/`.
 
 ```bash
-docker exec llava-example python -m nemo_automodel.cli.app configs/alignment.yaml --nproc-per-node 1
-docker exec llava-example python -m nemo_automodel.cli.app configs/sft.yaml --nproc-per-node 1
+docker exec llava-example torchrun --nproc-per-node 1 -m nemo_automodel.cli.app configs/alignment.yaml
+```
+
+## 2. SFT
+
+SFT loads the aligned projector and trains it with a LoRA adapter. It writes
+the updated projector under `outputs/sft/projector/` and the adapter under
+`outputs/sft/checkpoints/`.
+
+```bash
+docker exec llava-example torchrun --nproc-per-node 1 -m nemo_automodel.cli.app configs/sft.yaml
+```
+
+## 3. GRPO
+
+GRPO reads the SFT adapter via `outputs/sft/checkpoints/LATEST`, freezes
+the SFT projector, and writes the updated adapter under
+`outputs/grpo/checkpoints/`.
+
+```bash
 docker exec llava-example python -m nemotron_stitch.nemo_rl.runner --config configs/grpo.yaml
 ```
 
-The SFT checkpointer maintains `checkpoints/LATEST`, which the GRPO config reads
-directly; there is no checkpoint path to copy by hand.
+<a id="inference"></a>
+
+## 4. Inference
+
+Place an image at `examples/llava/outputs/my-image.jpg` on the host. The
+command below uses CLIP and the trained projector to encode the image, loads
+the trained adapter with the base model, and asks vLLM to generate an answer.
+
+```bash
+docker exec llava-example \
+  /opt/ray_venvs/nemo_rl.models.generation.vllm.vllm_worker.VllmGenerationWorker/bin/python \
+  scripts/infer.py --adapter outputs/grpo/checkpoints \
+    --input /opt/stitch/examples/llava/outputs/my-image.jpg \
+    --question "How many objects are in the image?"
+```
+
+`--adapter` accepts the checkpoints root (the latest step is selected and
+printed) or one specific PEFT directory — point it at
+`outputs/sft/checkpoints` to compare the SFT adapter against the GRPO one.
+The merge is pure safetensors on CPU (~8 GiB for the 4B), no peft or model
+instantiation. The `outputs/` mount is host-visible, so dropping an image
+there is the easy path into the container. The SFT/GRPO slices were
+CLEVR-Math, so counting-style questions (answered "The answer is N") show
+the trained behavior best.
+
+## Reference and qualification
+
+The walkthrough above uses the text-only Nano 4B model. The following sections
+document other base models, training options, and the configurations exercised
+in testing. The Qwen examples use the external CLIP encoder and leave Qwen’s
+built-in vision tower frozen.
+
+| Role                        | Selection                                                                                                                            | Pinned revision                            |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------ |
+| Language model (4B control) | `nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16`                                                                                              | `dfaf35de3e30f1867dd8dbc38a7fc9fb52d3914f` |
+| Language model (non-NVIDIA) | `Qwen/Qwen3.5-4B`                                                                                                                    | `851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a` |
+| Language model (MoE smoke)  | `Qwen/Qwen3.6-35B-A3B`                                                                                                               | `995ad96eacd98c81ed38be0c5b274b04031597b0` |
+| Language model (target)     | `nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16`                                                                                  | `b3caaabed0263651a17dc1f2d4ce97e794f76c44` |
+| Frozen encoder              | `openai/clip-vit-base-patch32`                                                                                                       | `3d74acf9a28c67741b2f4f2ea7635f0aaf6f0268` |
+| Data                        | `lmms-lab/LLaVA-OneVision-Data`, configurations `diagram_image_to_text(cauldron)` (alignment) and `CLEVR-Math(MathV360K)` (SFT/GRPO) | `7ca5e5bf8b2006d5dfa0549756198474f0897f63` |
+
+Serving is part of the design. GRPO's rollout engine is plain vLLM: at every
+update the current adapter is merged into the base weights and refit into the
+running engine (CUDA-IPC colocated, NCCL across two GPUs), and each prompt's
+image reaches vLLM as 49 already-projected soft tokens — the projector
+(frozen again at this stage) runs in the rollout data path over cached CLIP
+features. The CLIP encoder runs once per training row during preparation, not
+inside training or GRPO rollouts. vLLM never imports CLIP, sees a raw image, or
+holds a separate adapter object. Inference on a new image runs the same frozen
+encoder once before calling vLLM.
+
+Everything modality-neutral — preparation, cache, dataset, collator, projector,
+scatter, artifact codec, training recipe, RL transport, and workers — is in the
+[`nemotron-stitch`](../../README.md) package. The common application code is
+[`llava_example.py`](llava_example.py): encoder and dataset access, row
+normalization, and the Nemotron bindings. [`llava_qwen.py`](llava_qwen.py) is
+the small Qwen-specific model-registration boundary. Configs hold the
+values their frameworks consume directly — model/projector construction,
+token IDs, LoRA settings, paths, and resources. Shapes, per-row token counts,
+and artifact provenance are not duplicated into YAML. Scripts run or qualify
+the example but contain no application contract to copy.
+
+### DPO preference demonstration
+
+The optional [`configs/dpo.yaml`](configs/dpo.yaml) exercises preference
+training with the same frozen CLIP features and SFT projector/LoRA handoff.
+It makes deterministic chosen/rejected pairs from the CLEVR manifest: the
+recorded numeric answer is chosen, and the next integer is rejected. This is
+an integration demonstration, not a preference-quality experiment. After data
+preparation and SFT, run from `/opt/stitch/examples/llava`:
+
+```bash
+python -c 'from llava_example import prepare_dpo_preferences; print(prepare_dpo_preferences())'
+python run_dpo.py --config configs/dpo.yaml
+```
+
+[`run_dpo.py`](run_dpo.py) selects the package's U-54 DPO launcher, which calls
+NeMo RL's public `setup_preference_data(..., processor_fn=...)` and its
+unchanged DPO setup and training functions. The package processor loads one raw feature tensor per
+pair, attaches it independently to the chosen and rejected message logs, and
+rejects a branch whose placeholder count differs from the feature count. The
+stock preference collator interleaves the branches and carries their packed
+feature tensors in that order. The feature loader is a callback: it can read a
+cache, run a local encoder, or call a service, provided it returns a nonempty
+`[tokens, hidden]` tensor and keeps the two branches aligned with the prompt.
+An online source should be pinned and deterministic across reference and
+policy passes.
+
+NeMo RL already has a VLM preference processor for supported image processors
+and a multimodal-capable DPO collator. Its pinned DPO launcher chooses the text
+processor and has no configuration key to select the VLM processor or an
+external one. U-54 tracks that launcher seam; the LLaVA entry point is
+temporary until NeMo RL exposes processor selection. The two-pair data path
+has been checked against NeMo RL `4d969c93`; a DPO model update has not yet
+been qualified for this example.
+
+## GRPO variants
 
 ### GRPO with a trainable projector
 
@@ -464,36 +494,6 @@ GRPO's layout is NeMo RL's checkpointer (`step_<N>`; `save_period` and
 `keep_top_k` in `configs/grpo.yaml`). The GRPO policy loads SFT's projector
 export into a sidecar-held projector; the package suite verifies that handoff.
 AutoModel's `checkpoints/LATEST` link selects the SFT adapter for GRPO.
-
-## Inference
-
-The trained model is three artifacts — the pristine base snapshot, the SFT
-projector export (warm-started from alignment, then jointly trained with the
-adapter), and the LoRA adapter — and the base is the one training never
-touches. `scripts/infer.py` serves all three together on any image you hand
-it: the pinned frozen CLIP encodes the image online (resolved from the HF
-cache by repo id and revision, exactly as `llava_example.py` encoded the
-training data), the trained projector turns the features into soft tokens, the
-adapter is merged into the base weights (the same merge GRPO's refit
-performs in memory at every update), and the example's vLLM plugin
-generates, with the prompt rendered byte-identically to the GRPO rollout:
-
-```bash
-docker exec llava-example \
-  /opt/ray_venvs/nemo_rl.models.generation.vllm.vllm_worker.VllmGenerationWorker/bin/python \
-  scripts/infer.py --adapter outputs/grpo/checkpoints \
-    --input /opt/stitch/examples/llava/outputs/my-image.jpg \
-    --question "How many objects are in the image?"
-```
-
-`--adapter` accepts the checkpoints root (the latest step is selected and
-printed) or one specific PEFT directory — point it at
-`outputs/sft/checkpoints` to compare the SFT adapter against the GRPO one.
-The merge is pure safetensors on CPU (~8 GiB for the 4B), no peft or model
-instantiation. The `outputs/` mount is host-visible, so dropping an image
-there is the easy path into the container. The SFT/GRPO slices were
-CLEVR-Math, so counting-style questions (answered "The answer is N") show
-the trained behavior best.
 
 ## Tests
 

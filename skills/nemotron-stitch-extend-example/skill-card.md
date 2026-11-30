@@ -30,9 +30,9 @@ credentials depend on the requested example.
 
 Container-backed encoders may use the optional `bionemo-perception-client`
 Python HTTP client documented in
-`$BIONEMO_RECIPES/recipes/nemotron-stitch/clients/python/README.md`. Container publishing is
-still WIP and container source is private; this path requires a separately deployed compatible service and
-application-owned response decoding.
+`$BIONEMO_RECIPES/recipes/nemotron-stitch/clients/python/README.md`. This path
+requires a compatible service and application-owned response decoding. The
+shared example guide lists the public Evo 2 and ESM-3 images.
 Use the final endpoint URL for authenticated requests; redirects omit bearer
 authorization. Empty wire outputs remain empty CPU tensors and still require
 application geometry validation.
@@ -45,6 +45,7 @@ application geometry validation.
   pins before applying the snapshot's topology or scheduler guidance.
 - Encoder features and prompt slots can be misaligned: validate token geometry,
   masking, trainability, and artifact handoffs using the recipe tests.
+- Lightning genetics alignment uses the shared example image and token-weighted loss.
 - Tiny packed datasets can leave distributed samplers empty: use the documented
   repeated manifest view and explicit `--` CLI bounds for sanity runs.
 - LLaVA full-parameter Lightning reload remains unsupported pending resolution of upstream refit corruption: keep

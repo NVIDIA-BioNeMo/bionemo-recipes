@@ -1,34 +1,31 @@
 # nemotron-stitch
 
-**STITCH**: Soft-Token Integration, Training, Checkpointing, and Hosting.
+Nemotron Stitch lets a language model answer questions about inputs such as
+images, DNA sequences, and molecules. A pretrained encoder reads the input. A
+small network called a **projector** translates the encoder's features into
+**soft tokens**, vectors the language model can read alongside the words in a
+question. For example, a prompt can contain two DNA sequences followed by one
+question about both.
 
-Nemotron Stitch connects a frozen external encoder to a Nemotron language
-model or any other base reasoning model. The encoder turns an
-application-specific input into representation vectors, and a small trainable
-**projector** maps those vectors into the
-language model's embedding space. The projected vectors are **soft tokens**:
-they replace reserved token positions in the prompt and are then processed like
-ordinary language-model embeddings.
+You supply the encoder and examples of the questions and answers you care
+about. Stitch connects the projector to the language model during training
+and carries the trained weights through to inference. STITCH stands for
+Soft-Token Integration, Training, Checkpointing, and Hosting.
 
-The package supplies the framework integration around that idea: projector
-construction and scatter, portable artifacts, NeMo AutoModel training, NeMo RL
-rollouts, and vLLM serving. Applications keep ownership of their encoder, data,
-prompt format, and evaluation logic.
+The examples use small datasets so you can trace one input through training
+and inference. For your own task, choose an encoder that captures the features
+you need, train on representative questions and answers, and evaluate the
+model on a separate benchmark.
 
 ## Start here
 
-- [`examples/llava/README.md`](examples/llava/README.md) is a complete,
-  qualified run of projector alignment, LoRA SFT, GRPO, and vLLM inference
-  using a frozen CLIP encoder and a text-only Nemotron model.
-- [`examples/llava/quickstart.md`](examples/llava/quickstart.md) explains how to
-  replace the image-specific pieces with your own encoder and paired data.
-- [`examples/genetics/`](examples/genetics/README.md) and
-  [`examples/chemistry/`](examples/chemistry/README.md) show alignment and full
-  decoder SFT plus GRPO configurations, with bundled raw DNA/SMILES inputs and
-  endpoint-based Evo2/KERMT cache preparation. See [example setup](examples/README.md).
-
-Each example is small enough to read as one application module,
-while exercising the same package paths used by larger training jobs.
+- **Run the image walkthrough.** Follow a tested path from a frozen CLIP image
+  encoder to image inference with Nemotron 3 Nano 4B on one 80 GB GPU. [LLaVA walkthrough](examples/llava/README.md)
+- **Explore a scientific example.** See how Nemotron 3.5 Lightning 30B-A3B handles a DNA base-count question or a
+  molecule heavy-atom count from raw input to model response.
+  [Genetics guide](examples/genetics/README.md) · [Chemistry guide](examples/chemistry/README.md)
+- **Bring your own encoder.** Use the image example as a template to connect
+  a new encoder and prepare paired training data. [Adapt the example](examples/llava/quickstart.md)
 
 ## The model in one minute
 
@@ -133,13 +130,14 @@ preparation. These utilities are optional. An application with an existing
 cache, online encoder, or native binary format can provide its own data-loading
 boundary without changing the projector or framework contracts.
 
-For encoders served by BioNeMo Perception Containers, this recipe includes the
+A BioNeMo Perception Container runs an encoder as a service and returns
+features for each input. The recipe includes the
 [`bionemo-perception-client` Python container client](clients/python/README.md).
 It provides HTTP clients and a binary tensor-response parser; install it from
-`clients/python` in this checkout. **Container publishing is still work in
-progress (WIP)**. You need a separately deployed compatible service; the
-container implementation is private. Application code owns decoding responses
-into feature tensors; see the
+`clients/python` in this checkout. See the
+[encoder setup](examples/README.md#connect-to-the-encoders) for public images
+and service requirements. Application code owns decoding responses into
+feature tensors. See the
 [container-client guidance](examples/llava/quickstart.md#container-client-optional).
 
 ### Framework integration
@@ -175,22 +173,18 @@ through the same storage format or geometry.
 
 ## Training and serving
 
-The usual workflow has three stages:
+The encoder stays frozen throughout training. Each stage builds on the previous one.
 
-| Stage     | Trainable state                 | Purpose                                             |
-| --------- | ------------------------------- | --------------------------------------------------- |
-| Alignment | Projector                       | Teach the LM to interpret encoder representations.  |
-| SFT       | Projector and LoRA              | Adapt the model to application prompts and answers. |
-| GRPO      | LoRA; projector normally frozen | Optimize responses with an automatic reward.        |
+| Stage                                     | What the model learns                                                                           | What you train                                                                   |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Alignment                                 | Read encoder features alongside the text in a prompt.                                           | The projector.                                                                   |
+| Supervised fine-tuning (SFT)              | Answer questions about those inputs by learning from example responses.                         | The projector and either the full decoder or a low-rank adapter (LoRA).          |
+| Group relative policy optimization (GRPO) | Favor better answers by generating several responses to a question and comparing their rewards. | The decoder or a LoRA adapter. The examples freeze the SFT projector by default. |
 
-Here **projector** always means the encoder-to-LM module. **Adapter** means
-LoRA. Keeping those names distinct matters because both can be present in the
-same checkpoint and have different trainability rules.
-
-At inference time, the application runs or queries the frozen encoder, loads
-the trained projector, and sends the projected soft tokens to vLLM together
-with the prompt and selected LoRA weights. vLLM does not need to understand the
-original domain input when projected mode is used.
+At inference time, the same encoder and trained projector turn a new input
+into soft tokens. The language model uses those tokens and the question to
+generate an answer. The [example guides](examples/README.md) show how to run
+this with vLLM.
 
 ## Core contracts
 
@@ -210,8 +204,9 @@ placing embeddings at the wrong prompt positions.
 
 ## Installation
 
-Nemotron Stitch is shipped as source in BioNeMo Recipes; it is not published to
-PyPI. From a BioNeMo Recipes checkout, install it in a virtual environment:
+For the walkthroughs, use the [example container](examples/README.md#build-the-training-environment),
+which includes the training and inference frameworks. To use the Stitch library
+in your own application, install it from a BioNeMo Recipes checkout:
 
 ```bash
 cd recipes/nemotron-stitch

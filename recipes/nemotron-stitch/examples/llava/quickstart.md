@@ -42,6 +42,12 @@ Application-specific Python belongs in one module. The reference is
 - base-model registration; and
 - projected-token registration for vLLM.
 
+For one image per question, follow the LLaVA example’s prompt, target, and
+ground-truth record. For conversations that interleave text with several
+encoder inputs, use the typed content blocks shown in the
+[genetics](../genetics/README.md#use-your-own-sequences) or
+[chemistry](../chemistry/README.md#use-your-own-molecules) example.
+
 You also provide an AutoModel config for alignment and SFT, plus a NeMo RL
 config if you use GRPO. The example uses the package's NumPy-backed feature
 cache, dataset, and collator. Applications with another storage format can
@@ -62,8 +68,9 @@ You need:
 - Descriptive examples for alignment and task-style question/answer examples
   for SFT.
 
-The example's 64-row slices and short schedules are integration smoke tests,
-not useful training settings.
+The image example uses 64 training and 16 validation records per stage to
+check the integration. For your application, train on representative inputs
+and reserve a separate benchmark that measures the behavior you care about.
 
 GRPO is optional. Add it only when generated answers can be scored
 automatically, such as by comparing them with exact numeric answers.
@@ -189,10 +196,9 @@ python -m pip install './clients/python[torch]'
 ```
 
 The shared examples Dockerfile includes the client. See its local README for requests,
-authentication, and tensor decoding. **Container publishing is still work in
-progress (WIP)**. The container implementation is private; you need a separately
-deployed compatible service and its URL. Installing the client does not start
-or provide an encoder container.
+authentication, and tensor decoding. Use the
+[encoder setup guide](../README.md#connect-to-the-encoders) to select a
+compatible service and get its URL.
 
 Use the client inside your application's encoder callable and decode the
 selected response tensors into the feature geometry expected by your projector.
@@ -365,9 +371,9 @@ Run alignment, then SFT:
 
 ```bash
 docker exec llava-example \
-  python -m nemo_automodel.cli.app configs/alignment.yaml --nproc-per-node 1
+  torchrun --nproc-per-node 1 -m nemo_automodel.cli.app configs/alignment.yaml
 docker exec llava-example \
-  python -m nemo_automodel.cli.app configs/sft.yaml --nproc-per-node 1
+  torchrun --nproc-per-node 1 -m nemo_automodel.cli.app configs/sft.yaml
 ```
 
 If the application has an automatic reward, continue with GRPO. The example
