@@ -54,7 +54,10 @@ distributed:
   activation_checkpointing: true
 loss_fn:
   _target_: nemo_automodel.components.loss.linear_ce.FusedLinearCrossEntropy
-  reduction: mean
+  # AutoModel divides the sum by the global labeled-token count, giving each token equal weight.
+  # Equal weight per pack requires a runtime with equal-pack normalization. If your image
+  # lacks that support, rebuild with a compatible AutoModel version before switching to mean.
+  reduction: sum
 packed_sequence:
   packed_sequence_size: ${oc.env:STITCH_PACK_TOKENS,4096}
   packing_strategy: thd

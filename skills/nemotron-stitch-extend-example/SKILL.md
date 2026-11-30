@@ -112,10 +112,8 @@ processor; reconstruct the wrapper from YAML when loading checkpoints. Verify
 that wrappers survive pickle and deepcopy for worker transport. Keep GRPO
 variant checkpoint directories separate from each other, alongside their log
 directories. Gene SFT retains one recent checkpoint plus checkpoints referenced
-by native pointers such as `LATEST` and `LOWEST_VAL`. The
-gene mean-loss alignment defaults require the AutoModel fix identified by its
-README and qualified candidate image; the stock CI image does not admit that
-configuration. Gene GRPO uses EP8 with `dp_replicate_size: 1` and an inferred
+by native pointers such as `LATEST` and `LOWEST_VAL`. Genetics alignment uses sum reduction with global labeled-token normalization.
+Gene GRPO uses EP8 with `dp_replicate_size: 1` and an inferred
 four-way DP shard axis on 32 GPUs. For a bounded smoke from a barely trained
 donor, disable `grpo.use_dynamic_sampling` to avoid uniform-reward resampling
 that never reaches an update; production sampling remains unchanged.

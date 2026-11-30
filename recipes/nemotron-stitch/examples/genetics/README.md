@@ -13,15 +13,11 @@ and a held-out benchmark suited to your own task.
 
 ## Setup
 
-The documented alignment run uses eight GPUs and requires an AutoModel base
-image that supports equal-pack loss normalization. The stock CI image rejects
-that setting. Choose a compatible base with the current `AutomodelPolicyWorker`
-interpreter layout before building the training image.
+The Lightning walkthrough uses the shared example image and eight GPUs for alignment.
 
 1. [Start the Evo 2 encoder](../README.md#connect-to-the-encoders) on a supported
    Hopper GPU. Set `EVO2_URL` and, if required, `EVO2_TOKEN`.
-2. [Build the training image](../README.md#build-the-training-environment)
-   with `--build-arg BASE_IMAGE=...` pointing to your compatible base.
+2. [Build the training image](../README.md#build-the-training-environment).
 3. [Open the training shell](../README.md#prepare-and-train) with
    `example=genetics` and download the pinned Lightning checkpoint there.
 4. Run the preparation command below from `examples/genetics` inside the

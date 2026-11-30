@@ -45,6 +45,7 @@ application geometry validation.
   pins before applying the snapshot's topology or scheduler guidance.
 - Encoder features and prompt slots can be misaligned: validate token geometry,
   masking, trainability, and artifact handoffs using the recipe tests.
+- Lightning genetics alignment uses the shared example image and token-weighted loss.
 - Tiny packed datasets can leave distributed samplers empty: use the documented
   repeated manifest view and explicit `--` CLI bounds for sanity runs.
 - LLaVA full-parameter Lightning reload remains unsupported pending resolution of upstream refit corruption: keep

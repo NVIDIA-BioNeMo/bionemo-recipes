@@ -4,11 +4,11 @@ Choose an example based on the input you want to work with and the resources
 you have. You can also read each guide alongside its sample records to see
 what you would change for your own task.
 
-| Example                          | What it demonstrates                                                                                             | What you need to run it                                                                                                            |
-| -------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| [LLaVA](llava/README.md)         | Tested image-to-answer walkthrough with CLIP and Nano 4B.                                                        | Docker with GPU support and one 80 GB GPU.                                                                                         |
-| [Genetics](genetics/README.md)   | Connect Evo 2 to Lightning and ask a question about one or two DNA sequences.                                    | An Evo 2 endpoint (Hopper GPU for the documented 20B service), a compatible AutoModel image, and eight GPUs for alignment and SFT. |
-| [Chemistry](chemistry/README.md) | Connect KERMT to Lightning and count heavy atoms across molecules. The updated example awaits an end-to-end run. | A deployed KERMT endpoint and eight GPUs for alignment and SFT.                                                                    |
+| Example                          | What it demonstrates                                                                                             | What you need to run it                                                                             |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| [LLaVA](llava/README.md)         | Tested image-to-answer walkthrough with CLIP and Nano 4B.                                                        | Docker with GPU support and one 80 GB GPU.                                                          |
+| [Genetics](genetics/README.md)   | Connect Evo 2 to Lightning and ask a question about one or two DNA sequences.                                    | An Evo 2 endpoint (Hopper GPU for the documented 20B service) and eight GPUs for alignment and SFT. |
+| [Chemistry](chemistry/README.md) | Connect KERMT to Lightning and count heavy atoms across molecules. The updated example awaits an end-to-end run. | A deployed KERMT endpoint and eight GPUs for alignment and SFT.                                     |
 
 The scientific examples use a separate encoder service during preparation.
 Their optional GRPO stage also needs a multi-node Ray cluster. See the
