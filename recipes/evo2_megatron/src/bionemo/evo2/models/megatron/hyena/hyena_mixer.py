@@ -147,7 +147,7 @@ def _packed_cuda_metadata(
         and sequence_ids.dtype == torch.int32
         and sequence_ids.is_cuda
     ):
-        sequence_ids = sequence_ids[0]
+        sequence_ids = sequence_ids[0].contiguous()
     else:
         sequence_ids = sequence_ids_from_cu_seqlens(cu_seqlens, total_tokens)
     max_sequence_length = getattr(packed_seq_params, "max_seqlen_q", None)
@@ -908,40 +908,78 @@ class HyenaMixer(MegatronModule):
             flat_projection = flat_projection.contiguous()
 
         projection_weight, projection_group_width = _packed_fir_weight(self.hyena_proj_conv)
-        projection_fir = segmented_causal_conv1d(
-            flat_projection,
-            projection_weight,
-            sequence_ids,
-            group_width=projection_group_width,
+        can_fuse = (
+            inference_context is None
+            and not self.training
+            and not torch.is_grad_enabled()
+            and flat_projection.dtype == projection_weight.dtype == torch.bfloat16
+            and projection_weight.shape[1] == 3
+            and sequence_ids.dtype == torch.int32
+            and sequence_ids.is_contiguous()
         )
+        short = self.operator_type == "hyena_short_conv"
+        fir = short or self.operator_type == "hyena_medium_conv"
+        if fir:
+            if short:
+                mixer_weight, group_width = _packed_fir_weight(self.mixer.short_conv)
+                diagonal = None
+                if self.mixer.use_conv_bias:
+                    diagonal = self.mixer.conv_bias.repeat_interleave(self.mixer.group_dim).contiguous()
+                pregate, postgate = self.mixer.pregate, self.mixer.postgate
+            else:
+                mixer_weight = self.mixer.filter(self.mixer.hyena_medium_conv_len)
+                if isinstance(mixer_weight, tuple):
+                    mixer_weight = mixer_weight[0]
+                mixer_weight = mixer_weight.squeeze(0).contiguous()
+                group_width = self.mixer.group_dim
+                diagonal = self.mixer.conv_bias.contiguous()
+                pregate = postgate = True
+            can_fuse = (
+                can_fuse
+                and pregate
+                and postgate
+                and mixer_weight.shape[1] == (7 if short else 128)
+                and mixer_weight.dtype in (torch.bfloat16, torch.float32)
+                and (diagonal is None or diagonal.dtype == torch.bfloat16)
+                and local_positions.dtype == torch.int32
+                and local_positions.is_contiguous()
+            )
 
-        if self.operator_type == "hyena_short_conv":
-            mixer_weight, group_width = _packed_fir_weight(self.mixer.short_conv)
-            diagonal = None
-            if self.mixer.use_conv_bias:
-                diagonal = self.mixer.conv_bias.repeat_interleave(self.mixer.group_dim).contiguous()
+        extension = None
+        if can_fuse:
+            from bionemo.evo2.models.megatron.hyena.inference import kernels
+
+            extension = kernels()
+        if extension is None:
+            projection_fir = segmented_causal_conv1d(
+                flat_projection, projection_weight, sequence_ids, group_width=projection_group_width
+            )
+        elif fir:
+            return extension.fused_fir(
+                flat_projection,
+                projection_weight,
+                mixer_weight,
+                diagonal,
+                sequence_ids,
+                local_positions,
+                projection_group_width,
+                group_width,
+            )
+        else:
+            projection_fir = tuple(
+                extension.compact_projection(flat_projection, projection_weight, sequence_ids, projection_group_width)
+            )
+
+        if fir:
             output = segmented_fir_from_projection(
                 projection_fir,
                 mixer_weight,
                 local_positions,
                 group_width=group_width,
-                flip_filter=True,
-                pregate=self.mixer.pregate,
-                postgate=self.mixer.postgate,
+                flip_filter=short,
+                pregate=pregate,
+                postgate=postgate,
                 diagonal=diagonal,
-            )
-        elif self.operator_type == "hyena_medium_conv":
-            mixer_weight = self.mixer.filter(self.mixer.hyena_medium_conv_len)
-            if isinstance(mixer_weight, tuple):
-                mixer_weight = mixer_weight[0]
-            mixer_weight = mixer_weight.squeeze(0).contiguous()
-            output = segmented_fir_from_projection(
-                projection_fir,
-                mixer_weight,
-                local_positions,
-                group_width=self.mixer.group_dim,
-                flip_filter=False,
-                diagonal=self.mixer.conv_bias.contiguous(),
             )
         else:
             final_state = None

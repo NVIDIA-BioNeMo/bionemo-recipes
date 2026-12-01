@@ -31,6 +31,7 @@ from bionemo.evo2.models.megatron.hyena.hyena_mixer import (
     _pad_padded_dynamic_context_tokens,
     _slice_padded_dynamic_context_tokens,
 )
+from bionemo.evo2.models.megatron.hyena.packed_kernels import segmented_causal_conv1d
 
 from ....utils import distributed_model_parallel_state
 
@@ -171,6 +172,24 @@ def test_packed_cuda_metadata_reconstructs_missing_sequence_ids() -> None:
     assert cached_positions.data_ptr() == local_positions.data_ptr()
     assert cached_ids.data_ptr() == sequence_ids.data_ptr()
     assert modal_chunks is None
+
+
+@skip_if_no_gpu
+@pytest.mark.parametrize("strided", [False, True], ids=["contiguous", "strided"])
+@torch.inference_mode()
+def test_cached_sequence_ids(strided: bool) -> None:
+    params = _packed_params([2, 2], torch.device("cuda"))
+    ids = torch.tensor([[3, -1, 3, -1, 8, -1, 8, -1]], device="cuda", dtype=torch.int32)[:, ::2]
+    params.seq_idx = ids if strided else ids.contiguous()
+    _, _, cached_ids, _ = _packed_cuda_metadata(params, total_tokens=4)
+
+    values = torch.ones((4, 1), device="cuda", dtype=torch.bfloat16)
+    output = segmented_causal_conv1d(values, values.new_ones((1, 2)), cached_ids, group_width=1)
+    assert output.flatten().tolist() == [1, 2, 1, 2]
+    assert cached_ids.is_contiguous() and torch.equal(cached_ids, params.seq_idx[0])
+    assert _packed_cuda_metadata(params, total_tokens=4)[2] is cached_ids
+    if not strided:
+        assert cached_ids.data_ptr() == params.seq_idx.data_ptr()
 
 
 def test_packed_boundaries_support_inference_tensors() -> None:
