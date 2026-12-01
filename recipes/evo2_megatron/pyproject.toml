@@ -21,6 +21,9 @@ dependencies = [
     "megatron-core",
     # nvidia-resiliency-ext is pulled transitively by megatron-bridge.
     "emerging_optimizers",
+    # fla-core 0.4.2 (latest in Megatron-Core's flash-linear-attention~=0.4.0 range) autotunes on a
+    # non-argument key "STAGE", which Triton 3.9 (NGC PyTorch 26.11) rejects at import time.
+    "fla-core!=0.4.2",
     "subquadratic-ops-torch-cu13",
     # Native CUDA-13 FA4 prefill, validated with the 26.07 system Torch on GB300.
     "flash-attn-4[cu13]==4.0.0b27",
