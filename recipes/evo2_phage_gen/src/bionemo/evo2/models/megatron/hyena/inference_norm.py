@@ -29,20 +29,7 @@ from megatron.core.extensions.transformer_engine import (
 )
 from transformer_engine.pytorch import RMSNorm
 
-
-def _inference_tiling(module, hidden_states):
-    """Bound normalization only for unsharded BF16 inference."""
-    config = module.config
-    return (
-        not module.training
-        and not torch.is_grad_enabled()
-        and not config.fp8
-        and config.tensor_model_parallel_size == 1
-        and not config.sequence_parallel
-        and config.params_dtype == torch.bfloat16
-        and hidden_states.dtype == torch.bfloat16
-        and hidden_states.shape[0] > 16384
-    )
+from bionemo.evo2.models.megatron.hyena.inference import use_inference_tiling
 
 
 def _tile_rows(forward, hidden_states):
@@ -68,7 +55,7 @@ class HyenaNormLinear(TELayerNormColumnParallelLinear):
 
     def forward(self, x):
         """Preserve native training and explicit normalization-output behavior."""
-        if self.return_layernorm_output or not _inference_tiling(self, x):
+        if self.return_layernorm_output or not use_inference_tiling(self, x):
             return super().forward(x)
         return _tile_rows(super().forward, x)
 
@@ -89,7 +76,7 @@ class HyenaRMSNorm(RMSNorm):
 
     def forward(self, inp):
         """Keep the full native call outside BF16 inference."""
-        if not _inference_tiling(self, inp):
+        if not use_inference_tiling(self, inp):
             return super().forward(inp)
         return _tile_rows(super().forward, inp)
 

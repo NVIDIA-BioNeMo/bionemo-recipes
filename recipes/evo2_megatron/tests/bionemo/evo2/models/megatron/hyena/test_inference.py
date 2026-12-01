@@ -14,12 +14,16 @@
 # limitations under the License.
 
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 import torch
 from megatron.core.transformer.mlp import MLP
 
+from bionemo.evo2.models.megatron.hyena import inference
+from bionemo.evo2.models.megatron.hyena.hyena_mixer import HyenaMixer
 from bionemo.evo2.models.megatron.hyena.inference import HyenaMLP, kernels
+from bionemo.evo2.models.megatron.hyena.inference_norm import HyenaNormLinear, HyenaRMSNorm
 from bionemo.evo2.models.megatron.hyena.packed_kernels import (
     local_positions_from_cu_seqlens,
     modal_chunk_metadata_from_cu_seqlens,
@@ -50,10 +54,15 @@ def test_mlp_tiles(monkeypatch, length, scaled):
     model = HyenaMLP.__new__(HyenaMLP)
     torch.nn.Module.__init__(model)
     model.config = SimpleNamespace(
-        fp8=None, tensor_model_parallel_size=1, sequence_parallel=False, params_dtype=torch.bfloat16
+        fp8=None,
+        fp4=None,
+        quant_recipe=None,
+        tensor_model_parallel_size=1,
+        sequence_parallel=False,
+        params_dtype=torch.bfloat16,
     )
-    model.first = torch.nn.Linear(7, 22, bias=False)
-    model.second = torch.nn.Linear(11, 7, bias=False)
+    model.first = torch.nn.Linear(7, 22, bias=False, dtype=torch.bfloat16)
+    model.second = torch.nn.Linear(11, 7, bias=False, dtype=torch.bfloat16)
     calls = []
 
     def native(self, value, per_token_scale=None, **kwargs):
@@ -65,8 +74,8 @@ def test_mlp_tiles(monkeypatch, length, scaled):
         return result, None
 
     monkeypatch.setattr(MLP, "forward", native)
-    inputs = torch.randn(length, 2, 7)
-    scale = torch.rand(length, 2) if scaled else None
+    inputs = torch.randn(length, 2, 7, dtype=torch.bfloat16)
+    scale = torch.rand(length, 2, dtype=torch.bfloat16) if scaled else None
     state = {name: value.clone() for name, value in model.state_dict().items()}
     model.eval()
     with torch.inference_mode():
@@ -83,6 +92,44 @@ def test_mlp_tiles(monkeypatch, length, scaled):
     output, _ = model(inputs.requires_grad_(), scale)
     output.sum().backward()
     assert calls == [length] and torch.isfinite(inputs.grad).all()
+
+
+@pytest.mark.parametrize("module_type", [HyenaMLP, HyenaNormLinear, HyenaRMSNorm])
+@pytest.mark.parametrize("setting", ["fp8", "fp4", "quant_recipe"])
+@torch.inference_mode()
+def test_quantized_forward_uses_full_input(monkeypatch, module_type, setting):
+    module = module_type.__new__(module_type)
+    torch.nn.Module.__init__(module)
+    module.eval()
+    module.config = SimpleNamespace(
+        fp8=None,
+        fp4=None,
+        quant_recipe=None,
+        tensor_model_parallel_size=1,
+        sequence_parallel=False,
+        params_dtype=torch.bfloat16,
+    )
+    setattr(module.config, setting, object())
+    module.return_layernorm_output = False
+    inputs = torch.zeros(16385, 1, 4, dtype=torch.bfloat16)
+    native = Mock(return_value=(inputs, None) if module_type is HyenaMLP else inputs)
+    monkeypatch.setattr(module_type.__base__, "forward", native)
+    assert module(inputs) is native.return_value
+    assert native.call_count == 1 and native.call_args.args[0] is inputs
+
+
+def test_extension_load_failure_is_cached(monkeypatch):
+    from torch.utils import cpp_extension
+
+    load = Mock(side_effect=RuntimeError("Ninja is unavailable"))
+    monkeypatch.setattr(cpp_extension, "load", load)
+    kernels.cache_clear()
+    try:
+        assert kernels() is None
+        assert kernels() is None
+        load.assert_called_once()
+    finally:
+        kernels.cache_clear()
 
 
 def _inputs(channels, group_width):
@@ -113,6 +160,51 @@ def test_fused_fir(channels, group_width, taps, dtype, with_diagonal):
     actual = kernels().fused_fir(
         projection, weight, mixer, diagonal, sequence_ids, positions, group_width, group_width
     )
+    _assert_same_bits(actual, expected)
+
+
+@cuda
+@pytest.mark.parametrize("taps", [7, 128])
+@pytest.mark.parametrize("case", ["supported", "fp32_bias", "fp32_projection", "fp16_filter", "no_extension"])
+@torch.inference_mode()
+def test_fir_dispatch(monkeypatch, taps, case):
+    channels = 32
+    projection, weight, boundaries, positions, sequence_ids = _inputs(channels, 1)
+    if case == "fp32_projection":
+        weight = weight.float()
+    mixer_weight = torch.randn(
+        channels, taps, device="cuda", dtype=torch.float16 if case == "fp16_filter" else torch.float32
+    )
+    diagonal = torch.randn(channels, device="cuda", dtype=torch.float32 if case == "fp32_bias" else torch.bfloat16)
+    mixer = SimpleNamespace(
+        group_dim=1,
+        conv_bias=diagonal,
+        use_conv_bias=True,
+        pregate=True,
+        postgate=True,
+        short_conv=SimpleNamespace(short_conv_weight=mixer_weight, group_dim=1),
+        hyena_medium_conv_len=taps,
+        filter=lambda _: mixer_weight.unsqueeze(0),
+    )
+    layer = SimpleNamespace(
+        training=False,
+        mixer=mixer,
+        hyena_proj_conv=SimpleNamespace(short_conv_weight=weight, group_dim=1),
+        operator_type="hyena_short_conv" if taps == 7 else "hyena_medium_conv",
+    )
+    extension = Mock(wraps=kernels()) if case == "supported" else None
+    load = Mock(return_value=extension)
+    monkeypatch.setattr(inference, "kernels", load)
+    filtered = segmented_causal_conv1d(projection, weight, sequence_ids, group_width=1)
+    expected = segmented_fir_from_projection(
+        filtered, mixer_weight, positions, group_width=1, flip_filter=taps == 7, diagonal=diagonal
+    )
+    actual = HyenaMixer._mix_flat_segmented_prefill(
+        layer, projection[:, None, :], boundaries, positions, sequence_ids, None
+    )
+    assert load.call_count == int(case in {"supported", "no_extension"})
+    if extension is not None:
+        extension.fused_fir.assert_called_once()
     _assert_same_bits(actual, expected)
 
 
@@ -166,14 +258,30 @@ def test_inplace_rope(dtype, interleaved, rotary_dim):
 
 
 @cuda
+@torch.inference_mode()
+def test_rope_without_extension(monkeypatch):
+    load = Mock(return_value=None)
+    monkeypatch.setattr(inference, "kernels", load)
+    tokens = torch.randn(37, 5, 64, dtype=torch.bfloat16, device="cuda")
+    before = tokens.clone()
+    angle = torch.randn(37, 1, 1, 32, device="cuda")
+    frequencies = torch.cat((angle.cos(), angle.sin()), dim=-2)
+    boundaries = torch.tensor([0, 17, 37], device="cuda", dtype=torch.int32)
+    actual = apply_preindexed_fused_rope_thd(tokens, boundaries, frequencies)
+    expected = _launch_packed_rope(before, frequencies, interleaved=False, inverse=False)
+    load.assert_called_once()
+    assert actual.data_ptr() != tokens.data_ptr()
+    _assert_same_bits(tokens, before)
+    _assert_same_bits(actual, expected)
+
+
+@cuda
 @pytest.mark.parametrize("length", [16384, 16385, 32771])
 @pytest.mark.parametrize("width", [1920, 4096, 5120])
 @torch.inference_mode()
 def test_norm_tiles(length, width):
     from megatron.core.transformer.transformer_config import TransformerConfig
     from transformer_engine.pytorch import RMSNorm
-
-    from bionemo.evo2.models.megatron.hyena.inference_norm import HyenaRMSNorm
 
     config = TransformerConfig(
         num_layers=1,

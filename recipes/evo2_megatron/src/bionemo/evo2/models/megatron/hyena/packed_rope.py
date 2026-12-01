@@ -250,7 +250,9 @@ def apply_preindexed_fused_rope_thd(
         ):
             from bionemo.evo2.models.megatron.hyena.inference import kernels
 
-            return kernels().inplace_rope(tokens, frequencies, interleaved)
+            extension = kernels()
+            if extension is not None:
+                return extension.inplace_rope(tokens, frequencies, interleaved)
         return _PackedRoPE.apply(tokens, frequencies, interleaved)
 
     if _ORIGINAL_FUSED_THD is None:

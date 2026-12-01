@@ -15,6 +15,7 @@
 
 """Memory-bounded BF16 Evo2 inference."""
 
+import logging
 from functools import lru_cache
 from pathlib import Path
 
@@ -25,13 +26,34 @@ from megatron.core.transformer.mlp import MLP
 @lru_cache(maxsize=1)
 def kernels():
     """Load the fused projection, convolution and rotary kernels."""
-    from torch.utils.cpp_extension import load
+    try:
+        from torch.utils.cpp_extension import load
 
-    return load(
-        name="evo2_inference",
-        sources=[str(Path(__file__).with_suffix(".cu"))],
-        extra_cflags=["-O3", "-std=c++20"],
-        extra_cuda_cflags=["-O3", "-std=c++20", "--fmad=true"],
+        return load(
+            name="evo2_inference",
+            sources=[str(Path(__file__).with_suffix(".cu"))],
+            extra_cflags=["-O3", "-std=c++20"],
+            extra_cuda_cflags=["-O3", "-std=c++20", "--fmad=true"],
+        )
+    except Exception as error:
+        logging.getLogger(__name__).warning("Evo2 inference extension unavailable: %s", error)
+        return None
+
+
+def use_inference_tiling(module, hidden_states):
+    """Tile unquantized BF16 inference on a single tensor-parallel rank."""
+    config = module.config
+    return (
+        not module.training
+        and not torch.is_grad_enabled()
+        and not config.fp8
+        and not config.fp4
+        and config.quant_recipe is None
+        and config.tensor_model_parallel_size == 1
+        and not config.sequence_parallel
+        and config.params_dtype == torch.bfloat16
+        and hidden_states.dtype == torch.bfloat16
+        and hidden_states.shape[0] > 16384
     )
 
 
@@ -40,15 +62,7 @@ class HyenaMLP(MLP):
 
     def forward(self, hidden_states, per_token_scale=None, **kwargs):
         """Write each native MLP tile directly into its final output slice."""
-        if (
-            self.training
-            or torch.is_grad_enabled()
-            or self.config.fp8
-            or self.config.tensor_model_parallel_size != 1
-            or self.config.sequence_parallel
-            or self.config.params_dtype != torch.bfloat16
-            or hidden_states.shape[0] <= 16384
-        ):
+        if not use_inference_tiling(self, hidden_states):
             return super().forward(hidden_states, per_token_scale=per_token_scale, **kwargs)
 
         output = None
