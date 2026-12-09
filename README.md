@@ -2,6 +2,32 @@
 
 BioNeMo Recipes provides an easy path for the biological foundation model training community to scale up transformer-based models efficiently. Rather than offering a batteries-included training framework, BioNeMo Recipes provide **model checkpoints** with TransformerEngine (TE) layers and **training recipes** that demonstrate how to achieve maximum throughput with popular open-source frameworks and fully sharded data parallel (FSDP) scale-out.
 
+## Recent News
+
+- **Upcoming** · Extending Nemotron to new domains with BioNeMo Stitch
+
+  Shows how to connect pretrained encoders for DNA, molecules, and images to Nemotron with a trainable projector.
+  The recipe includes walkthroughs from projector training through inference.
+  [Recipe code](recipes/bionemo-stitch/)
+
+- **September 24, 2026** · Efficient MoE Training for Biological Foundation Models
+
+  Explains how Transformer Engine groups expert computations and uses MXFP8 to reduce memory use.
+  The post benchmarks the BioNeMo Mixtral recipe against a Hugging Face baseline on eight NVIDIA B200 GPUs.
+  [Technical blog](https://developer.nvidia.com/blog/efficient-moe-training-for-biological-foundation-models/)
+
+- **June 16, 2026** · How to Optimize Transformer-Based Models for Low-Precision Training
+
+  Uses ESM2-15B to show how to benchmark the matrix multiplications that dominate transformer training.
+  The post compares BF16, MXFP8, and NVFP4 and shows how quantization overhead affects the results.
+  [Technical blog](https://developer.nvidia.com/blog/how-to-optimize-transformer-based-models-for-low-precision-training/)
+
+- **June 15, 2026** · Fine-Tuning Biological Foundation Models with LoRA Using NVIDIA BioNeMo Recipes
+
+  Walks through adapting ESM2 and Evo2 to classification tasks on a single workstation GPU.
+  The examples use LoRA to train a small set of weights while keeping the pretrained models frozen.
+  [Technical blog](https://developer.nvidia.com/blog/fine-tuning-biological-foundation-models-with-lora-using-nvidia-bionemo-recipes/)
+
 ## Overview
 
 The biological AI community actively prototypes model architectures and needs tooling that prioritizes extensibility, interoperability, and ease-of-use, alongside performance. BioNeMo Recipes addresses this by offering:
@@ -86,7 +112,7 @@ Self-contained training examples demonstrating best practices for scaling biolog
 - **Benchmarked performance**: Validated throughput and convergence metrics
 
 Recipes are source-distributed reference implementations that users can adapt for their own research. Most are run directly;
-recipes that include package metadata, such as `nemotron-stitch`, document how to install from a checkout or immutable Git revision.
+recipes that include package metadata, such as `bionemo-stitch`, document how to install from a checkout or immutable Git revision.
 
 ### Interpretability (`interpretability/`)
 
