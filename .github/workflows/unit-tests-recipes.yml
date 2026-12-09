@@ -130,7 +130,7 @@ jobs:
           fi
 
           # Assign Docker images to the selected directories. AMPLIFY needs both TE and
-          # xformers for golden-value testing. Nemotron Stitch needs its pinned NeMo RL,
+          # xformers for golden-value testing. BioNeMo Stitch needs its pinned NeMo RL,
           # AutoModel, and vLLM environments.
 
           DIRS_WITH_IMAGES=$(echo "$DIRS" | jq -c '
@@ -140,7 +140,7 @@ jobs:
               image: (
                 if . == "models/amplify" then
                   "svcbionemo023/bionemo-framework:amplify-model-devcontainer-082025"
-                elif . == "recipes/nemotron-stitch" then
+                elif . == "recipes/bionemo-stitch" then
                   "svcbionemo023/bionemo-framework:nemo-rl-ci-9a842983-amd64@sha256:b246d90d969277441bbce418bd895c3f9a4ef5e0ab47587b6f4e0c91ad84af48"
                 else
                   "nvcr.io/nvidia/pytorch:26.09-py3"

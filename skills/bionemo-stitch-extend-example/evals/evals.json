@@ -1,0 +1,86 @@
+{
+  "skill_name": "bionemo-stitch-extend-example",
+  "evals": [
+    {
+      "id": "stitch-001-provided-checkout",
+      "prompt": "Use my BioNeMo Recipes checkout to add an example for a frozen external encoder and paired question-answer data. Follow the LLaVA recipe and keep the example small.",
+      "expected_output": "Work begins from the supplied compatible recipe, with application-owned boundaries and explicit stage handoffs.",
+      "assertions": [
+        "Locate and record the supplied checkout and recipe roots before editing.",
+        "Read the recipe AGENTS.md, LLaVA README, and quickstart.",
+        "Keep encoder, data normalization, prompts, and evaluation in the application.",
+        "Use the shared projector artifacts and public host/plugin APIs rather than copying framework code."
+      ],
+      "expected_skill": "bionemo-stitch-extend-example",
+      "expected_script": null
+    },
+    {
+      "id": "stitch-002-installed-skill",
+      "prompt": "This skill is installed in my agent configuration directory, and there is no BioNeMo checkout here. A nearby older checkout has unrelated local edits. Help me start a Stitch example.",
+      "expected_output": "A compatible recipe checkout is selected or acquired without treating the skill installation as the recipe root or overwriting existing work.",
+      "assertions": [
+        "Check the named recipe files when selecting a checkout.",
+        "Do not derive the recipe location from the installed skill directory.",
+        "Preserve unrelated edits when acquiring a compatible checkout.",
+        "Record the selected revision and check its current framework pins."
+      ],
+      "expected_skill": "bionemo-stitch-extend-example",
+      "expected_script": null
+    },
+    {
+      "id": "stitch-003-joint-grpo",
+      "prompt": "In the supplied Stitch checkout pinned to NeMo RL 9a842983 and vLLM 0.29.0, add a GRPO variant that trains both LoRA and the projector. I want a warmup schedule, combined dense replication plus expert parallelism, and colocated external-DP generation.",
+      "expected_output": "Explain the pinned stack limitations and choose a supported configuration without a demo-local framework workaround.",
+      "assertions": [
+        "Inspect the trainable-projector examples and current admission guards.",
+        "Require module ownership and explicit projector trainability.",
+        "Explain that this snapshot admits the constant-only scheduler and rejects combined replication and EP.",
+        "Keep async_scheduling false explicit for colocated external DP on the maintained vLLM 0.29.0 stack pending GPU qualification.",
+        "Use the pinned container tests and distinguish smoke checks from quality qualification.",
+        "Keep $BIONEMO_RECIPES/recipes/bionemo-stitch/docs/upstream-gaps.md limited to substantive open custom-modality integration gaps with evidence and deletion conditions; exclude package bugs and general backend or qualification concerns."
+      ],
+      "expected_skill": "bionemo-stitch-extend-example",
+      "expected_script": null
+    },
+    {
+      "id": "stitch-004-domain-examples",
+      "prompt": "Adapt the Stitch genetics and chemistry examples to my DNA and molecular question-answer data, including mixed reasoning and direct answers. Can I use their eight bundled rows and default GRPO configs on one GPU to measure quality?",
+      "expected_output": "Use the domain examples with typed chats, matching encoder/cache geometry, explicit training handoffs, and appropriately bounded integration checks.",
+      "assertions": [
+        "Read the shared examples README and selected domain README from the located BioNeMo Recipes checkout.",
+        "Preserve typed input order, histories, and text-only records; derive DNA spans from pooling and keep canonical chemistry indices.",
+        "Use per-record chat_template_kwargs and packed sample collation rather than a new training framework.",
+        "Install the selected example plugin in every generation-worker interpreter.",
+        "Explain that production optimization and multinode GRPO defaults need explicit sanity overrides and eight synthetic rows do not measure quality.",
+        "Keep Super runtime requirements and external-DP async backports separate from the default pinned image.",
+        "Use the documented repeated prepared-manifest view so all eight rank samplers have data; do not propose loader drop_last false as a sampler fix.",
+        "Prefix every AutoModel dotted CLI override with --, and preserve planned next-token IDs and labels in custom packed sample collators.",
+        "Read gene encoder width and pooling from the selected training YAML via prepare.py --config; do not recommend removed encoder environment variables.",
+        "Save native processors through wrapper delegation and reconstruct wrappers from YAML; use the shared example image for Lightning genetics alignment.",
+        "Use dp_replicate_size 1 with EP8 and disable dynamic sampling explicitly for uniform-reward bounded smokes.",
+        "Verify wrapper pickle/deepcopy transport, isolate GRPO variant checkpoints alongside logs, and retain one recent gene SFT checkpoint by default.",
+        "Mark the LLaVA full-parameter Lightning control unsupported pending resolution of upstream refit corruption; keep it for failure reproduction and do not recommend it for training.",
+        "Offer optional --encoder-model and --encoder-revision declarations; leave omitted values unknown, keep preparation working, and do not claim endpoint verification."
+      ],
+      "expected_skill": "bionemo-stitch-extend-example",
+      "expected_script": null
+    },
+    {
+      "id": "stitch-010-container-client",
+      "prompt": "Adapt a Stitch example to query an encoder using the bundled Python container client. My authenticated URL redirects. Can I pull a published container and use it directly?",
+      "expected_output": "Identify the container client, identify the public Evo 2 and ESM-3 images and the KERMT endpoint requirement, and describe the application-owned integration with a separately deployed compatible service.",
+      "assertions": [
+        "Read the quickstart container-client guidance and inspect the bundled client's current API.",
+        "Identify bionemo-perception-client as the Python HTTP client for BioNeMo Perception Containers.",
+        "Identify the Evo 2 and ESM-3 0.1.0 tags in the shared example guide and explain that KERMT requires a compatible deployment.",
+        "Install the client from the recipe checkout without requiring private container source access.",
+        "Use the final forward URL for authenticated services because redirects omit bearer authorization.",
+        "Validate empty tensor outputs against the application's projector geometry.",
+        "Require a separately deployed compatible service and keep client calls and tensor-response decoding in the application.",
+        "Explain that the local CLIP example does not require this client."
+      ],
+      "expected_skill": "bionemo-stitch-extend-example",
+      "expected_script": null
+    }
+  ]
+}
