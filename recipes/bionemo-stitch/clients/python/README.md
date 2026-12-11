@@ -4,7 +4,7 @@
 BioNeMo Stitch recipe. It queries an encoder service over HTTP; it does not
 include or launch an encoder model or server. Use the
 [encoder setup guide](../../examples/README.md#connect-to-the-encoders) for the
-public Evo 2 and ESM-3 images and the KERMT endpoint requirements.
+public Evo 2, ESM-3, and KERMT images.
 
 The package provides typed Evo 2, ESM-3, and KERMT clients and a model-neutral
 parser for `BNMOFWD1` tensor envelopes (and legacy `BNMOFWD2` framing). It sends canonical `/v1/forward` requests,

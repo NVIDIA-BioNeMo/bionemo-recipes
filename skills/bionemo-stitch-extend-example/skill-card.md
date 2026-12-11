@@ -32,7 +32,7 @@ Container-backed encoders may use the optional `bionemo-perception-client`
 Python HTTP client documented in
 `$BIONEMO_RECIPES/recipes/bionemo-stitch/clients/python/README.md`. This path
 requires a compatible service and application-owned response decoding. The
-shared example guide lists the public Evo 2 and ESM-3 images.
+shared example guide lists the public Evo 2, ESM-3, and KERMT images.
 Use the final endpoint URL for authenticated requests; redirects omit bearer
 authorization. Empty wire outputs remain empty CPU tensors and still require
 application geometry validation.

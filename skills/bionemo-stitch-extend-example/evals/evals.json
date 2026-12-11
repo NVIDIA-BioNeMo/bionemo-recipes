@@ -68,7 +68,7 @@
     {
       "id": "stitch-010-container-client",
       "prompt": "Adapt a Stitch example to query an encoder using the bundled Python container client. My authenticated URL redirects. Can I pull a published container and use it directly?",
-      "expected_output": "Identify the container client, identify the public Evo 2 and ESM-3 images and the KERMT endpoint requirement, and describe the application-owned integration with a separately deployed compatible service.",
+      "expected_output": "Identify the container client, identify the public Evo 2, ESM-3, and KERMT images, and describe the application-owned integration with a separately deployed compatible service.",
       "assertions": [
         "Read the quickstart container-client guidance and inspect the bundled client's current API.",
         "Identify bionemo-perception-client as the Python HTTP client for BioNeMo Perception Containers.",

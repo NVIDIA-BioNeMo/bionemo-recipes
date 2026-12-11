@@ -92,14 +92,31 @@ and follow the [genetics configuration notes](genetics/README.md#setup) to
 use 1,920-wide features. Both profiles use layer 12 and window-64 mean pooling
 for this recipe.
 
-For chemistry, obtain the URL and any credentials for a compatible KERMT
-deployment from your service operator. The service must expose unpooled
-molecule, atom, and both bond branches through `/v1/forward`.
-
 The public ESM-3 perception image is
 `nvcr.io/nvidia/clara/esm3-embed:0.1.0`. It serves protein embeddings and is
 listed here for discovery alongside the Evo 2 image. See the
 [ESM-3 container on NGC](https://catalog.ngc.nvidia.com/orgs/nvidia/clara/containers/esm3-embed/-).
+
+### KERMT for chemistry
+
+Launch the [KERMT embedding container on NGC](https://catalog.ngc.nvidia.com/orgs/nvidia/clara/containers/kermt-embed)
+on a GPU host. It downloads the [KERMT 70M v2 checkpoint](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/clara/models/kermt-70m-v2)
+at startup. Use a dedicated cache directory writable by the container user (UID 1000) to keep the weights between runs.
+
+```bash
+export KERMT_CACHE_DIR="$HOME/.cache/bionemo/kermt-embed"
+mkdir -p "$KERMT_CACHE_DIR"
+sudo chown 1000:1000 "$KERMT_CACHE_DIR"
+docker run -d --rm --name kermt --gpus '"device=0"' \
+  -p 127.0.0.1:8003:8000 \
+  -v "$KERMT_CACHE_DIR:/opt/nim/.cache" \
+  nvcr.io/nvidia/clara/kermt-embed:0.1.0
+export KERMT_URL=http://127.0.0.1:8003
+```
+
+Wait for `curl --fail "$KERMT_URL/v1/health/ready"` to succeed before running
+the chemistry example. For an existing deployment, set `KERMT_URL` to its
+base URL and set `KERMT_TOKEN` if it requires authentication.
 
 Stop encoder services after cache preparation to free their GPUs for training.
 
