@@ -11,7 +11,7 @@ The documented alignment run uses eight GPUs. You also need a KERMT service
 that returns unpooled `molecule_fingerprint`, `atom_concat`, `bond_from_atom`,
 and `bond_from_bond` features.
 
-1. [Connect to your KERMT service](../README.md#connect-to-the-encoders).
+1. [Launch the public KERMT image](../README.md#kermt-for-chemistry) or connect to an existing service.
    Set `KERMT_URL` and, if required, `KERMT_TOKEN`.
 2. [Build the training image](../README.md#build-the-training-environment).
    It includes RDKit for converting SMILES strings to the atom and bond indices
