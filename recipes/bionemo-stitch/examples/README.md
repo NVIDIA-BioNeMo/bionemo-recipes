@@ -110,7 +110,7 @@ sudo chown 1000:1000 "$KERMT_CACHE_DIR"
 docker run -d --rm --name kermt --gpus '"device=0"' \
   -p 127.0.0.1:8003:8000 \
   -v "$KERMT_CACHE_DIR:/opt/nim/.cache" \
-  nvcr.io/nvidia/clara/kermt-embed:0.1.0
+  nvcr.io/nvidia/clara/kermt-embed:0.1.1
 export KERMT_URL=http://127.0.0.1:8003
 ```
 
