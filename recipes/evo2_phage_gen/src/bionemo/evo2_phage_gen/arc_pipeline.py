@@ -48,7 +48,7 @@ PATCHED_LOVIS4U_PARALLEL_CONFIG = """        # Get parallelization settings from
         chunk_size = config.get("lovis4u_chunk_size", config.get("chunk_size", 10))
 """
 ARC_LEGACY_LOVIS4U_COMMAND = "    command = [\n        'lovis4u', \n"
-PATCHED_LOVIS4U_COMMAND = """    executable = ['lovis4u']
+PATCHED_LOVIS4U_COMMAND = """    executable = [sys.executable, "-m", "bionemo.evo2_phage_gen.lovis4u_compat"]
     if os.environ.get("LOVIS4U_METRICS_ONLY") == "1":
         executable = [sys.executable, "-m", "bionemo.evo2_phage_gen.lovis4u_metrics"]
     command = executable + [

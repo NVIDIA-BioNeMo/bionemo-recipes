@@ -21,7 +21,12 @@ import os
 from collections.abc import Sequence
 from typing import Any
 
-import lovis4u
+from bionemo.evo2_phage_gen.lovis4u_compat import ensure_lovis4u_importable
+
+
+ensure_lovis4u_importable()
+
+import lovis4u  # noqa: E402
 
 
 def _cluster_command_with_threads(command: Sequence[str] | str, threads: int | None) -> Sequence[str] | str:
