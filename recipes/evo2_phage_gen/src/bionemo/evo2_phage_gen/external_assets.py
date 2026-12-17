@@ -388,9 +388,8 @@ def configure_lovis4u_mmseqs(mmseqs_bin: Path = DEFAULT_BIN_DIR / "mmseqs") -> P
     mmseqs_bin = Path(mmseqs_bin)
     if not mmseqs_bin.exists():
         raise FileNotFoundError(f"MMseqs is required before configuring LoVis4u: {mmseqs_bin}")
-    lovis4u = [sys.executable, "-m", "bionemo.evo2_phage_gen.lovis4u_compat"]
-    subprocess.run([*lovis4u, "--linux"], check=True)
-    subprocess.run([*lovis4u, "-smp", str(mmseqs_bin.resolve())], check=True)
+    subprocess.run(["lovis4u", "--linux"], check=True)
+    subprocess.run(["lovis4u", "-smp", str(mmseqs_bin.resolve())], check=True)
     return PreparedAsset("lovis4u_mmseqs", mmseqs_bin, "configured")
 
 
