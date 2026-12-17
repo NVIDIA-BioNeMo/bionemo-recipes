@@ -67,7 +67,8 @@ dependencies = [
     # intended to reproduce Arc's downstream filtering workflow. Non-Python
     # binaries and large databases are prepared by evo2_phage_prepare_external_assets.
     "bcbio-gff",
-    "biopython",
+    # Biopython 1.89 removed Bio.Align.AlignInfo, which lovis4u 0.2.0 imports.
+    "biopython<1.89",
     "biotite",
     # ARM64 packaging fallback, validated 2026-08-21; leave disabled for normal
     # x86_64 builds. Replace the preceding entry with the first example and
