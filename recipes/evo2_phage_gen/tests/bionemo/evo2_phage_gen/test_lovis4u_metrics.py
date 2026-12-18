@@ -19,6 +19,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from packaging.requirements import Requirement
 
 import bionemo.evo2_phage_gen.lovis4u_metrics as lovis4u_metrics
 from bionemo.evo2_phage_gen.lovis4u_metrics import _cluster_command_with_threads, _ThreadedSubprocess
@@ -82,6 +83,19 @@ def test_lovis4u_dependency_version():
     project = tomllib.loads((recipe_root / "pyproject.toml").read_text())
 
     assert "lovis4u==0.2.0" in project["project"]["dependencies"]
+
+
+def test_biopython_pin_keeps_lovis4u_importable():
+    recipe_root = Path(__file__).resolve().parents[3]
+    project = tomllib.loads((recipe_root / "pyproject.toml").read_text())
+    biopython = next(
+        Requirement(dependency)
+        for dependency in project["project"]["dependencies"]
+        if Requirement(dependency).name == "biopython"
+    )
+
+    assert biopython.specifier.contains("1.88")
+    assert not biopython.specifier.contains("1.89")
 
 
 def test_main_runs_mmseqs_clustering_with_expected_configuration(monkeypatch):
