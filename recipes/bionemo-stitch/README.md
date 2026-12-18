@@ -24,7 +24,7 @@ model on a separate benchmark.
 - **Explore a scientific example.** See how Nemotron 3.5 Lightning 30B-A3B handles a DNA base-count question or a
   molecule heavy-atom count from raw input to model response.
   [Genetics guide](examples/genetics/README.md) · [Chemistry guide](examples/chemistry/README.md)
-- **Score DNA decisions.** Train a projector and then fine-tune the bidirectional Decision backbone on
+- **Score DNA decisions.** Train a projector alone or with LoRA and score two options for
   [synthetic sequences](examples/decision-genomics/README.md).
 - **Bring your own encoder.** Use the image example as a template to connect
   a new encoder and prepare paired training data. [Adapt the example](examples/llava/quickstart.md)

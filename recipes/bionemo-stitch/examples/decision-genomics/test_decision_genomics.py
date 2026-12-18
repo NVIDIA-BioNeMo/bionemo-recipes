@@ -13,82 +13,129 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Exercise the real Decision template with a tiny CPU backbone in the example image."""
+"""Trace the checkpoint's actual template through DNA scatter, option scoring and adapter reload."""
 
 import os
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 import torch
 
-# The shared causal examples image predates the Decision architecture.
-pytest.importorskip("nemo_automodel.components.models.nemotron_decision")
+# The shared causal examples image predates Decision. The dedicated image must have it.
+if "DECISION_BASE" not in os.environ:
+    pytest.importorskip("nemo_automodel.components.models.nemotron_decision")
 
-from decision_genomics import DNADecision, prepare_read
-from nemo_automodel.components.models.nemotron_decision import DecisionContract, NemotronForDecision
-from train_dna import QUESTION, encode_dna
-from transformers import AutoTokenizer, Ministral3Config
+from decision_genomics import DNA_TOKEN_ID, prepare_dna_prompt, score_options
+from nemo_automodel.components.models.nemotron_decision import DecisionContract, prepare_question
+from train_dna import QUESTION, encode_dna, load_model, train
+from transformers import AutoTokenizer
 
 from bionemo_stitch.projector.artifact import load_projector_artifact, save_projector_artifact
 
 
-@pytest.fixture
-def dna_batch():
-    """Use the donor's tokenizer and mask IDs, without loading its 8B weights."""
+@pytest.fixture(scope="module")
+def base() -> Path:
+    """Use the pinned tokenizer and contract for CPU checks and the same donor for the GPU tests."""
     if "DECISION_BASE" not in os.environ:
-        pytest.skip("mount the Decision tokenizer as DECISION_BASE")
-    base = Path(os.environ["DECISION_BASE"])
-    tokenizer = AutoTokenizer.from_pretrained(base)
-    contract = DecisionContract.from_pretrained(base)
-    config = Ministral3Config.from_pretrained(
-        base,
-        hidden_size=32,
-        intermediate_size=64,
-        num_hidden_layers=1,
-        num_attention_heads=2,
-        num_key_value_heads=1,
-        head_dim=16,
-    )
-    model = DNADecision(NemotronForDecision(config), 4)
-    features = [encode_dna(sequence)[0] for sequence in ("TAA", "GCGCG")]
-    reads = [prepare_read(tokenizer, contract, QUESTION, len(x), config.mask_token_id) for x in features]
-    return model, reads, features
+        pytest.skip("mount the pinned checkpoint as DECISION_BASE")
+    return Path(os.environ["DECISION_BASE"])
 
 
-def test_only_dna_slots_are_replaced_and_padding_does_not_change_logits(dna_batch):
-    """Compare two different lengths together and apart, including an invalid same-total swap."""
-    model, reads, features = dna_batch
-    model.eval()
-    with torch.no_grad():
-        logits = model(reads, features)
-        for read, x, batched in zip(reads, features, logits, strict=True):
-            assert read.labels == ("GC", "AT")
-            assert read.ids.tolist().count(32) == len(x)
-            assert read.ids[-1] == 100 and read.ids.tolist().count(100) == 1
-            torch.testing.assert_close(batched, model([read], [x])[0])
-        with pytest.raises(ValueError, match="token count"):
-            model(reads, features[::-1])
+@pytest.fixture(scope="module")
+def template(base):
+    """Resolve the two checkpoint files that determine prompt and option order."""
+    return AutoTokenizer.from_pretrained(base), DecisionContract.from_pretrained(base)
 
 
-def test_alignment_handoff_and_backbone_gradients(dna_batch, tmp_path):
-    """The sidecar must match its base. Only the second backward should reach encoder layers."""
-    model, reads, features = dna_batch
-    for stage in (1, 2):
-        model.set_stage(stage)
-        model.zero_grad(set_to_none=True)
-        model(reads, features)[0].log_softmax(0)[0].backward()
-        assert next(model.mm_projector.parameters()).grad.abs().sum() > 0
-        assert (next(model.backbone.encoder.layers.parameters()).grad is not None) == (stage == 2)
-        assert model.backbone.get_input_embeddings().weight.grad is None
-        assert model.backbone.get_output_embeddings().weight.grad is None
-        if stage == 1:
-            save_projector_artifact(model, tmp_path, provenance={"base": "tiny"}, stage=1)
-            with pytest.raises(ValueError, match="provenance"):
-                load_projector_artifact(model, tmp_path, expected={"base": "other"})
-            load_projector_artifact(model, tmp_path, expected={"base": "tiny"})
+@pytest.fixture
+def prompts(template):
+    """Different lengths put the two answer masks in different batch columns."""
+    return [prepare_dna_prompt(*template, QUESTION, encode_dna(seq)[0], 100) for seq in ("TAA", "GCGCG")]
 
 
-def test_synthetic_labels():
+def test_only_the_state_slot_changes(template) -> None:
+    """A literal zero in the question must survive and the answer mask must occur once."""
+    tokenizer, contract = template
+    question = dict(QUESTION, instructions="Which pair occurs more than 0 times?")
+    text = prepare_question(tokenizer, contract, {"DNA": 0}, "dna", question, mask_token_id=100)
+    prompt = prepare_dna_prompt(tokenizer, contract, question, torch.eye(4), 100)
+    (zero,) = tokenizer.encode("0", add_special_tokens=False)
+    slot = text.input_ids[: text.state_length].index(zero)
+    assert text.input_ids.count(zero) == 2
+    assert prompt.input_ids.tolist() == [
+        *text.input_ids[:slot],
+        *([DNA_TOKEN_ID] * 4),
+        *text.input_ids[slot + 1 :],
+        100,
+    ]
+    assert prompt.code_token_ids == text.code_token_ids
+    assert prompt.labels == text.labels == ("GC", "AT")
+
+
+def test_span_limits_include_the_mask(template) -> None:
+    """A missing feature, wrong readout or one extra position must fail before inference."""
+    tokenizer, contract = template
+    with pytest.raises(ValueError, match="nonempty"):
+        prepare_dna_prompt(*template, QUESTION, torch.empty(0, 4), 100)
+    with pytest.raises(ValueError, match="readout_token_id"):
+        prepare_dna_prompt(*template, QUESTION, torch.eye(4), 101)
+    length = len(prepare_dna_prompt(*template, QUESTION, torch.eye(4), 100).input_ids)
+    bounded = replace(contract, max_input_tokens=length)
+    prepare_dna_prompt(tokenizer, bounded, QUESTION, torch.eye(4), 100)
+    with pytest.raises(ValueError, match="context"):
+        prepare_dna_prompt(tokenizer, bounded, QUESTION, torch.ones(5, 4), 100)
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="the 8B model needs one GPU")
+@torch.no_grad()
+def test_padded_scores_match_the_native_head(base, prompts) -> None:
+    """Compare padded scores with manual DNA insertion and the full head on each unpadded sequence."""
+    model = load_model(base, lora=False).eval()
+    with torch.autocast("cuda", dtype=torch.bfloat16):
+        for prompt, scores in zip(prompts, score_options(model, prompts), strict=True):
+            ids = prompt.input_ids[None].to(model.device)
+            embeddings = model.get_input_embeddings()(ids)
+            dna = model.mm_projector.projectors["dna"](prompt.features.to(model.device))
+            embeddings[ids == DNA_TOKEN_ID] = dna.to(embeddings.dtype)
+            logits = model(inputs_embeds=embeddings).logits
+            torch.testing.assert_close(scores, logits[0, -1, list(prompt.code_token_ids)].float())
+    swapped = [replace(p, features=q.features) for p, q in zip(prompts, reversed(prompts), strict=True)]
+    with pytest.raises(ValueError, match="slot count"):
+        score_options(model, swapped)
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="the 8B adapter check needs one GPU")
+def test_joint_training_and_reload(base, prompts, tmp_path) -> None:
+    """Check zero initial LoRA effect, both updates, frozen base weights and a complete reload."""
+    frozen = load_model(base, lora=False)
+    assert not any(p.requires_grad for p in frozen.parameters())
+    with torch.no_grad(), torch.autocast("cuda", dtype=torch.bfloat16):
+        initial = torch.stack(score_options(frozen, prompts))
+    del frozen
+    model = load_model(base, lora=True)
+    adapter = {name: p for name, p in model.named_parameters() if p.requires_grad}
+    assert len(adapter) == 34 * 7 * 2 and all(".lora_" in name for name in adapter)
+    with torch.no_grad(), torch.autocast("cuda", dtype=torch.bfloat16):
+        torch.testing.assert_close(torch.stack(score_options(model, prompts)), initial, rtol=0, atol=0)
+    train(model, prompts, torch.tensor([1, 0], device=model.device))
+    assert any(p.grad.abs().sum() > 0 for p in model.mm_projector.parameters())
+    assert any(p.grad.abs().sum() > 0 for p in adapter.values())
+    assert all(p.grad is None for p in model.parameters() if not p.requires_grad)
+    with torch.no_grad(), torch.autocast("cuda", dtype=torch.bfloat16):
+        expected = torch.stack(score_options(model.eval(), prompts))
+    save_projector_artifact(model, tmp_path, provenance={"base": "decision"}, extra_state=adapter)
+    del model, adapter
+    restored = load_model(base, lora=True)
+    with pytest.raises(ValueError, match="provenance"):
+        load_projector_artifact(restored, tmp_path, expected={"base": "other"})
+    load_projector_artifact(restored, tmp_path, expected={"base": "decision"}, extra_patterns=(".lora_",))
+    with torch.no_grad(), torch.autocast("cuda", dtype=torch.bfloat16):
+        actual = torch.stack(score_options(restored.eval(), prompts))
+    torch.testing.assert_close(actual, expected, rtol=0, atol=0)
+
+
+def test_synthetic_labels() -> None:
     """ACGT is the feature order and equal counts are ambiguous."""
     features, answer = encode_dna("CATCC")
     assert features.argmax(-1).tolist() == [1, 0, 3, 1, 1]

@@ -13,132 +13,97 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Read DNA soft tokens with Nemotron 3.5 Decision's bidirectional attention and frozen option head."""
+"""Give Nemotron Decision DNA evidence while retaining its native question template and option head."""
 
 from dataclasses import dataclass
-from pathlib import Path
-from tempfile import TemporaryDirectory
 
 import torch
-import torch.distributed as dist
-from nemo_automodel.components.models.nemotron_decision import (
-    DecisionContract,
-    NemotronForDecision,
-    prepare_question,
-    require_decision_config,
-)
-from nemo_automodel.components.models.nemotron_decision.export import export_full_checkpoint
-from nemo_automodel.components.models.nemotron_decision.scorer import full_finetune_trainable, gather_head_rows
-from safetensors.torch import save_file
-from torch import nn
-from torch.distributed.checkpoint.state_dict import StateDictOptions, get_model_state_dict
-from torch.distributed.fsdp import MixedPrecisionPolicy, fully_shard
+from nemo_automodel.components.models.nemotron_decision import DecisionContract, NemotronForDecision, prepare_question
+from nemo_automodel.components.models.nemotron_decision.scorer import gather_head_rows
 from torch.nn.utils.rnn import pad_sequence
 from transformers import PreTrainedTokenizerBase
 
-from bionemo_stitch.projector import MultimodalProjector
+from bionemo_stitch.automodel.model import build_multimodal_host
+
+# Stitch adds the mm_features__dna input to the existing bidirectional model.
+DNADecision = build_multimodal_host(NemotronForDecision, architecture="DNADecision", projector_ownership="sidecar")
+DNA_TOKEN_ID = 32  # <SPECIAL_32> is unused by this checkpoint's Decision template.
 
 
 @dataclass(frozen=True)
-class DNARead:
-    """One question with a DNA span in its state and exactly one trailing answer mask."""
+class DNAPrompt:
+    """Keep a [T, F] feature matrix with its tokenized question and ordered answer vocabulary.
 
-    ids: torch.Tensor
-    codes: tuple[int, ...]
+    Each row of features fills one DNA slot in input_ids. The last ID is the answer mask.
+    For option i, code_token_ids[i] selects a vocabulary row and labels[i] names the answer.
+    """
+
+    input_ids: torch.Tensor
+    features: torch.Tensor
+    code_token_ids: tuple[int, ...]
     labels: tuple[str, ...]
-    count: int
 
 
-def prepare_read(
+def prepare_dna_prompt(
     tokenizer: PreTrainedTokenizerBase,
     contract: DecisionContract,
     question: dict,
-    count: int,
-    mask_id: int,
-) -> DNARead:
-    """Expand a numeric state value to one reserved token per feature, leaving option text untouched."""
-    contract.check_readout(mask_id)
-    read = prepare_question(tokenizer, contract, {"DNA": 0}, "dna", question, mask_token_id=mask_id)
-    (zero,) = tokenizer.encode("0", add_special_tokens=False)
-    state = read.input_ids[: read.state_length]
-    if not read.state_length or state.count(zero) != 1 or count <= 0:
-        raise ValueError("expected a unique DNA slot before the state separator and a nonempty feature span")
-    if len(read.input_ids) + count > contract.max_input_tokens:
+    features: torch.Tensor,
+    mask_token_id: int,
+) -> DNAPrompt:
+    """Reserve one prompt position per DNA vector. Projection happens later, inside the model.
+
+    AutoModel renders the state, question and option codes, then strips the trailing mask.
+    A JSON number marks the insertion point because the tokenizer escapes control tokens
+    in user text. Search only the state so a zero in a question or option stays intact.
+    """
+    if features.ndim != 2 or not len(features):
+        raise ValueError("expected nonempty DNA features with shape [T, F]")
+    contract.check_readout(mask_token_id)
+    prompt = prepare_question(tokenizer, contract, {"DNA": 0}, "dna", question, mask_token_id=mask_token_id)
+    ids = prompt.input_ids
+    state = ids[: prompt.state_length]
+    zero_ids = tokenizer.encode("0", add_special_tokens=False)
+    if not prompt.state_length or len(zero_ids) != 1 or state.count(zero_ids[0]) != 1:
+        raise ValueError("expected one unambiguous DNA slot before the state separator")
+    if tokenizer.convert_ids_to_tokens(DNA_TOKEN_ID) != "<SPECIAL_32>":
+        raise ValueError("expected the Decision tokenizer to reserve <SPECIAL_32>")
+    if DNA_TOKEN_ID in ids or mask_token_id == DNA_TOKEN_ID:
+        raise ValueError("the DNA token must be reserved exclusively for feature positions")
+
+    # {"DNA": 0} becomes {"DNA": <DNA> ... <DNA>} in token space. Restore the mask exactly once.
+    slot = state.index(zero_ids[0])
+    dna_ids = (DNA_TOKEN_ID,) * len(features)
+    input_ids = (*ids[:slot], *dna_ids, *ids[slot + 1 :], mask_token_id)
+    if len(input_ids) > contract.max_input_tokens:
         raise ValueError("DNA and question exceed the Decision context")
-    slot = state.index(zero)
-    # The tokenizer escapes user control tokens. Insert the reserved ID only after templating.
-    if tokenizer.convert_ids_to_tokens(32) != "<SPECIAL_32>" or 32 in read.input_ids or mask_id == 32:
-        raise ValueError("the DNA placeholder must be reserved exclusively for soft tokens")
-    ids = (*read.input_ids[:slot], *([32] * count), *read.input_ids[slot + 1 :], mask_id)
-    return DNARead(torch.tensor(ids), read.code_token_ids, read.labels, count)
+    return DNAPrompt(torch.tensor(input_ids), features, prompt.code_token_ids, prompt.labels)
 
 
-class DNADecision(nn.Module):
-    """Feed Stitch embeddings directly to the Decision encoder. The causal LM loss is never used."""
+def score_options(model: NemotronForDecision, prompts: list[DNAPrompt]) -> list[torch.Tensor]:
+    """Return one vector of option logits per question, in the checkpoint's label order.
 
-    def __init__(self, backbone: NemotronForDecision, feature_width: int):
-        super().__init__()
-        require_decision_config(backbone.config)
-        self.backbone = backbone
-        self.config = backbone.config
-        self.config.mm_projectors = [
-            dict(name="dna", kind="mlp2x_gelu_norm", mm_hidden_size=feature_width, hidden_size=self.config.hidden_size)
-        ]
-        self.mm_projector = MultimodalProjector.from_config(
-            self.config.mm_projectors, self.config.hidden_size, projector_ownership="module"
-        ).float()
-        self.feature_width = feature_width
-        self.set_stage(1)
+    The text scorer accepts token IDs alone. Here Stitch also needs the flat DNA features.
+    Check alignment per sequence before concatenation, since a batch total can hide swapped spans.
+    """
+    width = model.config.mm_projectors[0]["mm_hidden_size"]
+    for prompt in prompts:
+        num_slots = int((prompt.input_ids == DNA_TOKEN_ID).sum())
+        if prompt.features.shape != (num_slots, width):
+            raise ValueError("DNA features must match the slot count and encoder width for each prompt")
+    ids = pad_sequence([p.input_ids for p in prompts], batch_first=True).to(model.device)
+    lengths = torch.tensor([len(p.input_ids) for p in prompts], device=model.device)
+    valid = torch.arange(ids.size(1), device=model.device)[None, :] < lengths[:, None]
+    hidden = model(
+        input_ids=ids,
+        attention_mask=valid,
+        mm_features__dna=torch.cat([p.features for p in prompts]).to(model.device),
+        output_last_hidden_states_only=True,
+    ).last_hidden_state
 
-    def set_stage(self, stage: int) -> None:
-        """Keep the projector trainable throughout. Stage two also updates all layers and the final norm."""
-        if stage not in (1, 2):
-            raise ValueError("expected alignment (1) or backbone fine-tuning (2)")
-        for name, param in self.backbone.named_parameters():
-            param.requires_grad_(stage == 2 and full_finetune_trainable(name))
-
-    def shard(self, device: torch.device) -> None:
-        """Shard FP32 master weights one layer at a time. Frozen embedding tables stay replicated in BF16."""
-        policy = MixedPrecisionPolicy(param_dtype=torch.bfloat16, reduce_dtype=torch.float32)
-        if not self.backbone.encoder.norm.weight.requires_grad:
-            self.backbone.to(device)
-            fully_shard(self.mm_projector.to(device), mp_policy=policy)
-            return
-        for layer in self.backbone.encoder.layers:
-            fully_shard(layer.float().to(device), mp_policy=policy)
-        fully_shard(self.backbone.encoder.norm.float().to(device), mp_policy=policy)
-        fully_shard(self.mm_projector.to(device), mp_policy=policy)
-        self.backbone.to(device)
-
-    def forward(self, reads: list[DNARead], features: list[torch.Tensor]) -> list[torch.Tensor]:
-        """Return one logit vector per read. Validate each [T,F] before flattening across the batch."""
-        for read, feature in zip(reads, features, strict=True):
-            if feature.shape != (read.count, self.feature_width):
-                raise ValueError("DNA features must match each read's token count and encoder width")
-        embedding = self.backbone.get_input_embeddings()
-        device = embedding.weight.device
-        ids = pad_sequence([read.ids for read in reads], batch_first=True).to(device)
-        lengths = torch.tensor([len(read.ids) for read in reads], device=device)
-        valid = torch.arange(ids.size(1), device=device)[None, :] < lengths[:, None]
-        embeds = self.mm_projector(
-            ids, embedding(ids), {"dna": torch.cat(features).to(device)}, placeholder_token_ids={"dna": 32}
-        )
-        hidden = self.backbone(
-            inputs_embeds=embeds, attention_mask=valid, output_last_hidden_states_only=True
-        ).last_hidden_state
-        # A right-padded read ends at its own mask. Score only its allowed codes, in template order.
-        masks = hidden[torch.arange(len(reads), device=device), lengths - 1]
-        return [
-            (gather_head_rows(self.backbone, read.codes) @ vector).float()
-            for read, vector in zip(reads, masks, strict=True)
-        ]
-
-
-def export_backbone(model: DNADecision, base: Path, output: Path) -> None:
-    """Consolidate the trained encoder on rank zero. AutoModel restores the base key layout and dtype."""
-    state = get_model_state_dict(model.backbone, options=StateDictOptions(full_state_dict=True, cpu_offload=True))
-    if dist.get_rank() == 0:
-        with TemporaryDirectory() as tmp:
-            save_file({k: v.bfloat16().contiguous() for k, v in state.items()}, Path(tmp) / "model.safetensors")
-            export_full_checkpoint(base, tmp, output)
-    dist.barrier()
+    # Each prompt ends at its own mask, before right padding. Only the allowed codes compete.
+    masks = hidden[torch.arange(len(prompts), device=model.device), lengths - 1]
+    return [
+        (gather_head_rows(model, prompt.code_token_ids) @ vector).float()
+        for prompt, vector in zip(prompts, masks, strict=True)
+    ]
