@@ -50,6 +50,18 @@ LORA = {
 }
 
 
+def tokenizer_checksums(base: Path) -> dict[str, str]:
+    """Bind the DNA slots and option codes to the pinned checkpoint's tokenizer.
+
+    AutoModel fingerprints the weights and Decision template separately. The same
+    text can select different vocabulary rows if any of these tokenizer files change.
+    """
+    return {
+        name: sha256_file(base / name)
+        for name in ("tokenizer.json", "tokenizer_config.json", "special_tokens_map.json")
+    }
+
+
 def encode_dna(sequence: str) -> tuple[torch.Tensor, str]:
     """Produce frozen [T, 4] one-hot features in ACGT order and a separate target label."""
     indices = torch.tensor(["ACGT".index(base) for base in sequence])
@@ -129,6 +141,7 @@ def main() -> None:
         raise ValueError("a sequence occurs in both splits")
     provenance = dict(
         base=checkpoint_fingerprint(args.base),
+        tokenizer=tokenizer_checksums(args.base),
         data=sha256_file(data),
         encoder="one-hot-ACGT",
         question=QUESTION,

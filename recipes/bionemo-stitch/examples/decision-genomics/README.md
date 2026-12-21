@@ -159,8 +159,11 @@ It loads the bidirectional encoder and its masked answer head.
 
 Each output directory is a Stitch artifact. Keep the manifest, projector
 and any `extra/` adapter tensors together. Reload checks the base model,
-data, encoder, question, adapter configuration and tensor checksums. Use
-the same `--lora` setting for training and reload.
+data, encoder, question, adapter configuration and tensor checksums.
+Changing the vocabulary can change which rows score the choices even
+when the model weights match. Reload therefore rejects missing or
+mismatched tokenizer checksums. Use the same `--lora` setting for
+training and reload.
 
 ### Smoke test
 

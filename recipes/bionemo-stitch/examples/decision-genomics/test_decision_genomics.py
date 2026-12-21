@@ -26,12 +26,14 @@ import torch
 if "DECISION_BASE" not in os.environ:
     pytest.importorskip("nemo_automodel.components.models.nemotron_decision")
 
-from decision_genomics import DNA_TOKEN_ID, prepare_dna_prompt, score_options
+from decision_genomics import DNA_TOKEN_ID, DNAPrompt, prepare_dna_prompt, score_options
 from nemo_automodel.components.models.nemotron_decision import DecisionContract, prepare_question
-from train_dna import QUESTION, encode_dna, load_model, train
-from transformers import AutoTokenizer
+from train_dna import QUESTION, encode_dna, load_model, tokenizer_checksums, train
+from transformers import AutoTokenizer, PreTrainedTokenizerBase
 
 from bionemo_stitch.projector.artifact import load_projector_artifact, save_projector_artifact
+
+Template = tuple[PreTrainedTokenizerBase, DecisionContract]
 
 
 @pytest.fixture(scope="module")
@@ -43,18 +45,18 @@ def base() -> Path:
 
 
 @pytest.fixture(scope="module")
-def template(base):
+def template(base: Path) -> Template:
     """Resolve the two checkpoint files that determine prompt and option order."""
     return AutoTokenizer.from_pretrained(base), DecisionContract.from_pretrained(base)
 
 
 @pytest.fixture
-def prompts(template):
+def prompts(template: Template) -> list[DNAPrompt]:
     """Different lengths put the two answer masks in different batch columns."""
     return [prepare_dna_prompt(*template, QUESTION, encode_dna(seq)[0], 100) for seq in ("TAA", "GCGCG")]
 
 
-def test_only_the_state_slot_changes(template) -> None:
+def test_only_the_state_slot_changes(template: Template) -> None:
     """A literal zero in the question must survive and the answer mask must occur once."""
     tokenizer, contract = template
     question = dict(QUESTION, instructions="Which pair occurs more than 0 times?")
@@ -73,7 +75,7 @@ def test_only_the_state_slot_changes(template) -> None:
     assert prompt.labels == text.labels == ("GC", "AT")
 
 
-def test_span_limits_include_the_mask(template) -> None:
+def test_span_limits_include_the_mask(template: Template) -> None:
     """A missing feature, wrong readout or one extra position must fail before inference."""
     tokenizer, contract = template
     with pytest.raises(ValueError, match="nonempty"):
@@ -89,7 +91,7 @@ def test_span_limits_include_the_mask(template) -> None:
 
 @pytest.mark.skipif(not torch.cuda.is_available(), reason="the 8B model needs one GPU")
 @torch.no_grad()
-def test_padded_scores_match_the_native_head(base, prompts) -> None:
+def test_padded_scores_match_the_native_head(base: Path, prompts: list[DNAPrompt]) -> None:
     """Compare padded scores with manual DNA insertion and the full head on each unpadded sequence."""
     model = load_model(base, lora=False).eval()
     with torch.autocast("cuda", dtype=torch.bfloat16):
@@ -106,7 +108,7 @@ def test_padded_scores_match_the_native_head(base, prompts) -> None:
 
 
 @pytest.mark.skipif(not torch.cuda.is_available(), reason="the 8B adapter check needs one GPU")
-def test_joint_training_and_reload(base, prompts, tmp_path) -> None:
+def test_joint_training_and_reload(base: Path, prompts: list[DNAPrompt], tmp_path: Path) -> None:
     """Check zero initial LoRA effect, both updates, frozen base weights and a complete reload."""
     frozen = load_model(base, lora=False)
     assert not any(p.requires_grad for p in frozen.parameters())
@@ -124,12 +126,21 @@ def test_joint_training_and_reload(base, prompts, tmp_path) -> None:
     assert all(p.grad is None for p in model.parameters() if not p.requires_grad)
     with torch.no_grad(), torch.autocast("cuda", dtype=torch.bfloat16):
         expected = torch.stack(score_options(model.eval(), prompts))
-    save_projector_artifact(model, tmp_path, provenance={"base": "decision"}, extra_state=adapter)
+    provenance = {"base": "decision", "tokenizer": tokenizer_checksums(base)}
+    save_projector_artifact(model, tmp_path, provenance=provenance, extra_state=adapter)
     del model, adapter
     restored = load_model(base, lora=True)
     with pytest.raises(ValueError, match="provenance"):
         load_projector_artifact(restored, tmp_path, expected={"base": "other"})
-    load_projector_artifact(restored, tmp_path, expected={"base": "decision"}, extra_patterns=(".lora_",))
+    # Keep the checkpoint read-only and change only the vocabulary in a separate directory.
+    changed = tmp_path / "changed_tokenizer"
+    changed.mkdir()
+    for name in ("tokenizer_config.json", "special_tokens_map.json"):
+        (changed / name).symlink_to((base / name).resolve())
+    (changed / "tokenizer.json").write_text('{"model":{"vocab":{"A":1,"B":2}}}')
+    with pytest.raises(ValueError, match=r"provenance\.tokenizer\.tokenizer\.json"):
+        load_projector_artifact(restored, tmp_path, expected=dict(provenance, tokenizer=tokenizer_checksums(changed)))
+    load_projector_artifact(restored, tmp_path, expected=provenance, extra_patterns=(".lora_",))
     with torch.no_grad(), torch.autocast("cuda", dtype=torch.bfloat16):
         actual = torch.stack(score_options(restored.eval(), prompts))
     torch.testing.assert_close(actual, expected, rtol=0, atol=0)
