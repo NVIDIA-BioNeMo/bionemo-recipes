@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 586" width="920" height="586"
+     role="img" aria-labelledby="title desc" font-family="DejaVu Sans, sans-serif" text-anchor="middle" fill="#162f43">
+  <title id="title">How Nemotron Decision scores a choice with DNA evidence</title>
+  <desc id="desc">A Stitch projector converts one-hot or frozen Evo 2 features into soft tokens.
+    These fill the state alongside the embedded question, options and mask. Nemotron Decision reads
+    the combined sequence. Its frozen head scores codes A and B at the mask, corresponding to GC and AT.</desc>
+  <rect width="920" height="586" fill="#fff"/>
+  <g font-size="22" font-weight="bold">
+    <text x="222" y="35" fill="#006656">DNA sequence</text>
+    <text x="680" y="35" fill="#22568a">Question and choices</text>
+  </g>
+  <g font-size="17">
+    <text x="222" y="67">One-hot encoding (demo)</text>
+    <text x="222" y="92">or frozen Evo 2 encoder</text>
+    <text x="680" y="67">Which pair occurs more often?</text>
+    <text x="680" y="92">GC or AT</text>
+  </g>
+  <g fill="none" stroke-width="2.5" stroke-linejoin="round">
+    <path d="M222 106v30 m-7 -8 7 8 7 -8 M222 209v30 m-7 -8 7 8 7 -8" stroke="#007968"/>
+    <path d="M680 106v30 m-7 -8 7 8 7 -8 M680 209v30 m-7 -8 7 8 7 -8" stroke="#32669b"/>
+    <path d="M460 321v29 m-7 -8 7 8 7 -8 M460 426v29 m-7 -8 7 8 7 -8" stroke="#435d70"/>
+  </g>
+  <rect x="24" y="145" width="396" height="58" rx="8" fill="#dcf4ed"/>
+  <rect x="464" y="145" width="432" height="58" rx="8" fill="#e5effb"/>
+  <g font-size="19" font-weight="bold">
+    <text x="222" y="181" fill="#005d50">Trainable Stitch projector</text>
+    <text x="680" y="181" fill="#1c4b78">Decision tokenizer and embeddings</text>
+  </g>
+  <!-- One sequence, with only the reserved state positions replaced by soft tokens. -->
+  <rect x="24" y="249" width="872" height="65" rx="8" stroke="#9bafbe" stroke-width="1.5" fill="#f7fafc"/>
+  <g font-size="17">
+    <text x="96" y="277" font-weight="bold">State</text>
+    <text x="96" y="300" fill="#005d50">8 soft tokens</text>
+    <path d="M182 261v41 m30 -41v41 m30 -41v41 m30 -41v41 m30 -41v41 m30 -41v41 m30 -41v41 m30 -41v41"
+          stroke="#007968" stroke-width="22"/>
+    <path d="M420 249v65 M582 249v65 M789 249v65" stroke="#9bafbe" stroke-width="1.5"/>
+    <text x="501" y="287">Question</text>
+    <text x="685" y="287">A → GC, B → AT</text>
+    <text x="842" y="287" font-weight="bold">Mask</text>
+  </g>
+  <rect x="24" y="359" width="872" height="60" rx="8" fill="#162f43"/>
+  <text x="460" y="396" font-size="20" fill="#fff" font-weight="bold">Nemotron 3.5 Decision 8B · bidirectional attention · optional LoRA</text>
+  <text x="460" y="483" font-size="19" font-weight="bold">Frozen answer head at the mask</text>
+  <path d="M460 494v15 H261v18 m-7 -8 7 8 7 -8 M460 509H659v18 m-7 -8 7 8 7 -8"
+        fill="none" stroke-width="2.5" stroke="#435d70" stroke-linejoin="round"/>
+  <g font-size="19">
+    <text x="261" y="558">Score for A → GC</text>
+    <text x="659" y="558">Score for B → AT</text>
+  </g>
+</svg>
