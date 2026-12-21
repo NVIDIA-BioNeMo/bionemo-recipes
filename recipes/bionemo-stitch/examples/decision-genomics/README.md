@@ -1,15 +1,47 @@
-# Give Nemotron Decision a DNA sequence
+# Multimodal decisions with Nemotron 3.5 Decision
+
+Imagine asking “Which button is highlighted?” with two possible answers,
+`Save` and `Cancel`. A **System 1 decision model** takes the evidence, the
+question and the allowed answers together. In a single forward pass it
+scores every choice. Your application can pick the highest score directly,
+without generating or parsing an answer.
+
+In [Nemotron 3.5 Decision 8B](https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16),
+the evidence is called the **state**. For a choice question, the model's
+template assigns a single-token code to each answer and ends the prompt with a
+special **mask** token. The model reads the entire prompt in both
+directions. Its output layer uses the vector at the mask to score the
+answer codes. You supply the choices in plain language.
+
+## From a screenshot to a DNA sequence
+
+A screenshot could supply the evidence for the button question.
+[OneJev](https://github.com/OmniJev/OneJev) is an example of a decision
+model that accepts images alongside text. One way to add images to a text
+model is to have a vision encoder turn patches of the image into vectors.
+A trainable **projector** maps each vector to the width of a text embedding.
+The resulting **soft tokens** occupy positions alongside the words in the
+prompt. The [LLaVA walkthrough](../llava/README.md) shows this input path.
+
+BioNeMo Stitch lets us use the same idea with a different encoder while
+keeping Decision's own answer scoring. The DNA sequence goes to the DNA
+encoder. The question and choices go to Decision's tokenizer. Stitch runs
+the projector and replaces only the reserved positions in the state with
+soft tokens. Decision sees one sequence and scores all the choices together.
+
+![A DNA encoder and Stitch projector fill the state. Nemotron embeds the question and choices, reads the combined prompt and scores A and B at the mask.](decision-flow.svg)
+
+The runnable example uses one-hot vectors so you can trace a prediction
+on one 80 GB GPU. [Using a frozen Evo 2 encoder](#use-a-frozen-dna-encoder)
+changes the feature source and projector input width. Both paths use the
+same Decision template and answer head. You can train the projector alone
+or train it alongside a rank-32 LoRA adapter from the first update.
+
+## Follow one question
 
 Which pair of bases occurs more often in `AGGCTCCG`, G and C or A and T?
 Six of the eight bases are G or C. A correct prediction for the first
 sequence in [data.json](data.json) is therefore `GC`.
-
-This example shows how to give **Nemotron 3.5 Decision 8B** a new input
-while keeping its bidirectional attention and its own answer vocabulary.
-Train the DNA projector alone or alongside a rank-32 LoRA adapter
-from the first update. Both runs fit on one 80 GB GPU.
-
-## Follow one question
 
 Start in [train_dna.py](train_dna.py). `encode_dna` turns the eight bases
 into eight one-hot vectors in ACGT order. It also counts the bases to compute
@@ -46,20 +78,7 @@ replaces the single zero with eight copies of reserved token ID 32 and
 restores the answer mask that `prepare_question` strips from the end.
 A zero in an option stays untouched.
 
-```text
-    [8, 4] one-hot features
-              │
-        DNA projector
-              │
-    [8, 4096] soft tokens
-              │
-              ▼
-… {"DNA": [32] × 8} [101] … question and options … [100]
-                                                    │
-                                             score A and B
-```
-
-At this point `DNAPrompt` holds the token IDs, the original feature matrix
+The resulting `DNAPrompt` holds the token IDs, the original feature matrix
 and the ordered option codes and labels. The projector runs during the
 forward pass so gradients can reach it.
 
@@ -75,10 +94,8 @@ forward pass so gradients can reach it.
 3. Decision's frozen vocabulary head supplies the rows for codes `A` and `B`.
    Multiplying those rows by the mask vector gives two logits. Cross-entropy
    uses target index 0 for this example. At inference the winning index maps
-   back to `GC` or `AT` through `prompt.labels`.
-
-There is no answer JSON to generate or parse. You supply the labels and
-meanings. The checkpoint assigns their single-token codes in prompt order.
+   back to `GC` or `AT` through `prompt.labels`. For example, if the score
+   for `A` exceeds the score for `B`, the application returns `GC`.
 
 ## Build and test
 
@@ -163,11 +180,16 @@ measure gene annotation quality.
 
 ## Use a frozen DNA encoder
 
-Replace the one-hot matrix with your encoder's `[T, F]` features and set
-`mm_hidden_size` to `F` in `load_model`. The number of slots comes from
-the **feature rows**. For example, a 512-base sequence pooled every 64
-bases gives eight rows. With width 8,192 the projector takes `[8, 8192]`
-and returns `[8, 4096]`. The Decision readout stays the same. Record the
-encoder revision, layer and pooling rule in the artifact provenance and
-train a new projector. The [genetics example](../genetics/README.md)
-shows how to obtain Evo 2 features.
+The [genetics example](../genetics/README.md) shows how to obtain features
+from a frozen Evo 2 20B encoder. It reads layer 12 and averages each window
+of 64 bases. The **number of feature rows** determines the number of slots.
+
+| Feature source          | Input     | Features    | Soft tokens |
+| ----------------------- | --------- | ----------- | ----------- |
+| One-hot (this example)  | 8 bases   | `[8, 4]`    | `[8, 4096]` |
+| Evo 2 20B (alternative) | 512 bases | `[8, 8192]` | `[8, 4096]` |
+
+To adapt this script, replace the one-hot matrix in `encode_dna` with the
+pooled features and set `mm_hidden_size` in `load_model` to 8192. Train a
+new projector for that width. Record the encoder revision, layer and
+pooling rule in the artifact so reload can verify the same feature source.

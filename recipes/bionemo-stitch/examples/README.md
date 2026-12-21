@@ -8,7 +8,7 @@ what you would change for your own task.
 | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
 | [LLaVA](llava/README.md)                         | Tested image-to-answer walkthrough with CLIP and Nano 4B.                                                        | Docker with GPU support and one 80 GB GPU.                                                          |
 | [Genetics](genetics/README.md)                   | Connect Evo 2 to Lightning and ask a question about one or two DNA sequences.                                    | An Evo 2 endpoint (Hopper GPU for the documented 20B service) and eight GPUs for alignment and SFT. |
-| [Decision genomics](decision-genomics/README.md) | Train a DNA projector with or without LoRA for Nemotron 3.5 Decision 8B.                                         | One 80 GB GPU and the Decision example image.                                                       |
+| [Nemotron Decision](decision-genomics/README.md) | Add DNA to a System 1 model and score choices in one pass, with or without LoRA.                                 | One 80 GB GPU and the Decision example image.                                                       |
 | [Chemistry](chemistry/README.md)                 | Connect KERMT to Lightning and count heavy atoms across molecules. The updated example awaits an end-to-end run. | A deployed KERMT endpoint and eight GPUs for alignment and SFT.                                     |
 
 Genetics and chemistry use a separate encoder service during preparation.
