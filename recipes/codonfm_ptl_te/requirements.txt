@@ -22,7 +22,7 @@ biopython==1.85
 black==25.1.0
 bleach==6.2.0
 catalogue==2.0.10
-certifi==2025.8.3
+certifi==2026.10.18
 cffi==1.17.1
 cfgv==3.4.0
 charset-normalizer==3.4.2
