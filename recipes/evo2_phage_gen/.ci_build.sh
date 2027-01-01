@@ -9,9 +9,6 @@ cd "$SCRIPT_DIR"
 rm -f /usr/local/lib/python*/dist-packages/transformer_engine-*.dist-info/direct_url.json
 export UV_LOCK_TIMEOUT=900  # increase to 15 minutes (900 seconds), adjust as needed
 export UV_LINK_MODE=copy
-# biotraj (via biotite 2) has no cp314 wheels; its sdist derives the version from setuptools-scm and would
-# otherwise build as 0.0.0, which uv rejects as a metadata mismatch.
-export SETUPTOOLS_SCM_PRETEND_VERSION_FOR_BIOTRAJ=1.2.2
 # Build the venv on the container interpreter that provides Torch/Transformer Engine (Python 3.14 in
 # NGC PyTorch 26.12); a uv-managed interpreter of another version would not see the system stack.
 SYSTEM_PYTHON="$(python3 -c 'import sys, torch; print(sys.executable)')"
@@ -36,6 +33,10 @@ if ! pip freeze | grep -E '^transformer[-_]engine([= @]|$)' > pip-constraints.tx
     echo "transformer-engine is not installed; continuing with an empty pip-constraints.txt" >&2
 fi
 uv pip install -c pip-constraints.txt -c security_constraints.txt -r build_requirements.txt --no-build-isolation
+
+# biotraj (via biotite 2) has no cp314 wheels. Build its sdist with build isolation first: under
+# --no-build-isolation setuptools-scm is absent and the wheel gets version 0.0.0, which uv rejects.
+SETUPTOOLS_SCM_PRETEND_VERSION_FOR_BIOTRAJ=1.2.2 uv pip install -c security_constraints.txt 'biotraj==1.2.2'
 
 # 5. Install the recipe with all remaining dependencies, including test extras.
 uv pip install -c pip-constraints.txt -c security_constraints.txt -e '.[test]' --no-build-isolation --extra-index-url https://pypi.nvidia.com/
