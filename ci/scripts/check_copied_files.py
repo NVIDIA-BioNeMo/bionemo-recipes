@@ -220,6 +220,7 @@ SOURCE_TO_DESTINATION_MAP: dict[str, list[str]] = {
     ],
     "models/esm2/state.py": [
         "models/amplify/src/amplify/state.py",
+        "models/geneformer/src/geneformer/state.py",
         "models/llama3/state.py",
         "models/mixtral/state.py",
         "models/qwen/state.py",

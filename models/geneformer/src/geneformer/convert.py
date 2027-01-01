@@ -20,11 +20,11 @@ Adapted from ESM2 conversion pattern using NeMo's io.apply_transforms.
 
 import torch
 from accelerate import init_empty_weights
-from nemo.lightning import io
 from torch import nn
 from transformers import BertConfig
 from transformers import BertForMaskedLM as HFBertForMaskedLM
 
+import geneformer.state as io
 from geneformer import BertForMaskedLM, TEBertConfig
 
 
