@@ -9,8 +9,10 @@ cd "$SCRIPT_DIR"
 rm -f /usr/local/lib/python*/dist-packages/transformer_engine-*.dist-info/direct_url.json
 export UV_LOCK_TIMEOUT=900  # increase to 15 minutes (900 seconds), adjust as needed
 export UV_LINK_MODE=copy
-# Native training dependencies currently publish wheels through Python 3.12.
-uv venv --python 3.12 --clear --system-site-packages
+# Build the venv on the container interpreter that provides Torch/Transformer Engine (Python 3.14 in
+# NGC PyTorch 26.12); a uv-managed interpreter of another version would not see the system stack.
+SYSTEM_PYTHON="$(python3 -c 'import sys, torch; print(sys.executable)')"
+uv venv --python "$SYSTEM_PYTHON" --clear --system-site-packages
 
 # 2. Activate the environment
 source .venv/bin/activate
