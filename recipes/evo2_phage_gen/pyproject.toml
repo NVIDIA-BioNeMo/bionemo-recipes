@@ -180,6 +180,8 @@ override-dependencies = [
     # Megatron-Core 0.18 [dev] pins nvidia-resiliency-ext==0.6.0, which has no cp314 wheels; 0.7.x is the
     # first release for Python 3.14 (NGC PyTorch 26.12) and keeps the checkpointing/fault-tolerance modules MCore imports.
     "nvidia-resiliency-ext>=0.7.1",
+    # Megatron-Core 0.18 [dev] caps multi-storage-client <1; only the 1.x series publishes cp314 wheels.
+    "multi-storage-client>=1.3",
     "nvidia-modelopt[torch]>=0.37.0",
     "torch; sys_platform == 'never'",
     "torchvision; sys_platform == 'never'",
