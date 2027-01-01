@@ -526,7 +526,6 @@ def _padding_collate_fn_factory(
     Returns:
         Collate function compatible with DataLoader
     """
-
     # A partial of a module-level function (not a closure) so spawn/forkserver DataLoader workers can pickle it.
     return functools.partial(_padding_collate_fn, pad_token_id=pad_token_id, min_length=min_length)
 
