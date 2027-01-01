@@ -274,7 +274,7 @@ def test_batching_produces_correct_batch_size(tokenizer_path, tmp_path):
 def test_non_streaming_dataset_produces_correct_batch_size(recipe_path):
     """Test that non-streaming dataset produces correct batch sizes."""
     distributed_config = DistributedConfig(rank=0, world_size=1)
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=["dataset.load_dataset_kwargs.streaming=False"],

@@ -99,7 +99,7 @@ def set_seed(seed: int) -> None:
     logger.info(f"Set seed to {seed} (same on all ranks for FSDP2)")
 
 
-@hydra.main(config_path="hydra_config", config_name="L0_sanity_cp", version_base="1.2")
+@hydra.main(config_path="hydra_config", config_name="L0_sanity_cp", version_base="1.3")
 def main(args: DictConfig) -> float | None:
     """Train OpenGenome2 Llama with TE layers using FSDP2 with Context Parallelism.
 

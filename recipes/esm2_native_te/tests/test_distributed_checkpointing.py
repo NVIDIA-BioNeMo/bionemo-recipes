@@ -67,7 +67,7 @@ def test_checkpoint_save_and_load_single_process_ddp(recipe_path, tmp_path):
     temp_dir = str(tmp_path / "test_ckpt_ddp")
 
     # Phase 1: Train for 10 steps, saving a checkpoint at step 5
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         phase1_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -116,7 +116,7 @@ def test_checkpoint_save_and_load_single_process_ddp(recipe_path, tmp_path):
     assert all_step_dirs[0] == "step_5", f"Expected only step_5 after phase 1, found: {all_step_dirs}"
 
     # Phase 2: Resume training (should start from step 5, continue to step 15)
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         phase2_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -344,7 +344,7 @@ def test_checkpoint_save_and_load_single_process_mfsdp(recipe_path, tmp_path):
     temp_dir = str(tmp_path / "test_ckpt_mfsdp")
 
     # Phase 1: Train for 10 steps
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         phase1_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -389,7 +389,7 @@ def test_checkpoint_save_and_load_single_process_mfsdp(recipe_path, tmp_path):
     )
 
     # Phase 2: Resume training
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         phase2_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -561,7 +561,7 @@ def test_checkpoint_save_and_load_single_process_fsdp2_no_meta_device(recipe_pat
 
     # Phase 1: Train for 10 steps (using distributed checkpoint by default)
     # Use smaller model for faster tests
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         phase1_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -607,7 +607,7 @@ def test_checkpoint_save_and_load_single_process_fsdp2_no_meta_device(recipe_pat
     )
 
     # Phase 2: Resume training
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         phase2_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -665,7 +665,7 @@ def test_checkpoint_save_and_load_single_process_fsdp2(recipe_path, tmp_path):
 
     # Phase 1: Train for 10 steps (using distributed checkpoint by default)
     # Use smaller model for faster tests
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         phase1_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -710,7 +710,7 @@ def test_checkpoint_save_and_load_single_process_fsdp2(recipe_path, tmp_path):
     )
 
     # Phase 2: Resume training
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         phase2_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -869,7 +869,7 @@ def test_final_model_save_ddp(recipe_path, tmp_path):
     """
     temp_dir = str(tmp_path / "test_final_ddp")
 
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -903,7 +903,7 @@ def test_final_model_save_mfsdp(recipe_path, tmp_path):
     """
     temp_dir = str(tmp_path / "test_final_mfsdp")
 
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -938,7 +938,7 @@ def test_final_model_save_fsdp2(recipe_path, tmp_path):
     """
     temp_dir = str(tmp_path / "test_final_fsdp2")
 
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -982,7 +982,7 @@ def test_scheduler_resume_single_gpu(recipe_path, tmp_path):
 
     # Phase 1: Train for 10 steps with warmup
     # Use small warmup to see LR changes quickly
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         phase1_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -1000,7 +1000,7 @@ def test_scheduler_resume_single_gpu(recipe_path, tmp_path):
     main_ddp(phase1_config)
 
     # Phase 2: Resume training for 5 more steps
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         phase2_config = compose(
             config_name="L0_sanity",
             overrides=[

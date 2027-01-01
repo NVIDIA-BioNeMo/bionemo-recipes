@@ -85,7 +85,7 @@ recipes/{recipe_name}/
 Your `Dockerfile` should create a complete, reproducible training environment:
 
 ```dockerfile
-FROM nvcr.io/nvidia/pytorch:26.09-py3
+FROM nvcr.io/nvidia/pytorch:26.12-py3
 
 # Install dependencies with caching for faster builds
 RUN --mount=type=cache,target=/root/.cache/pip \
@@ -134,7 +134,7 @@ import torch
 from torch.distributed import init_process_group, destroy_process_group
 
 
-@hydra.main(config_path="hydra_config", config_name="L0_sanity", version_base="1.2")
+@hydra.main(config_path="hydra_config", config_name="L0_sanity", version_base="1.3")
 def main(args: DictConfig):
     """Main training entrypoint."""
 
@@ -280,7 +280,7 @@ def test_train_main_in_same_process(monkeypatch, session_temp_dir: Path):
     monkeypatch.setenv("ACCELERATE_FP8_BACKEND", "TE")
 
     with initialize_config_dir(
-        config_dir=str(recipe_dir / "hydra_config"), version_base="1.2"
+        config_dir=str(recipe_dir / "hydra_config"), version_base="1.3"
     ):
         sanity_config = compose(
             config_name="L0_sanity",

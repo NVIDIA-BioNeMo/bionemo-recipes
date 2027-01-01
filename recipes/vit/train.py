@@ -38,7 +38,7 @@ from vit import build_vit_model
 _logger = logging.getLogger(__name__)
 
 
-@hydra.main(version_base="1.2", config_path="config", config_name="vit_base_patch16_224")
+@hydra.main(version_base="1.3", config_path="config", config_name="vit_base_patch16_224")
 def main(cfg) -> None:
     """Train a ViT model on AI-Lab-Makerere/beans using Megatron-FSDP and TransformerEngine (TE)."""
 

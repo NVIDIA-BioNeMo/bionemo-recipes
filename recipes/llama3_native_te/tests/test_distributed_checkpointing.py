@@ -70,7 +70,7 @@ def _compose_config(recipe_path, tmp_path, config_name, overrides):
         f"+wandb.dir={tmp_path}",
         "dataset.use_stateful_dataloader=true",
     ]
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         return compose(config_name=config_name, overrides=base + list(overrides or []))
 
 

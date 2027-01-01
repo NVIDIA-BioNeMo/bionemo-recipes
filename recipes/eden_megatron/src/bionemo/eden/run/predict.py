@@ -56,6 +56,7 @@ Key Functions:
 
 import argparse
 import datetime
+import functools
 import logging
 import os
 import random
@@ -525,11 +526,8 @@ def _padding_collate_fn_factory(
     Returns:
         Collate function compatible with DataLoader
     """
-
-    def collate_fn(batch: list[dict[str, Tensor]]) -> dict[str, Tensor]:
-        return _padding_collate_fn(batch, pad_token_id, min_length)
-
-    return collate_fn
+    # A partial of a module-level function (not a closure) so spawn/forkserver DataLoader workers can pickle it.
+    return functools.partial(_padding_collate_fn, pad_token_id=pad_token_id, min_length=min_length)
 
 
 def _padding_collate_fn(

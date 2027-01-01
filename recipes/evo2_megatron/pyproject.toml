@@ -21,6 +21,9 @@ dependencies = [
     "megatron-core",
     # nvidia-resiliency-ext is pulled transitively by megatron-bridge.
     "emerging_optimizers",
+    # fla-core 0.4.2 (latest in Megatron-Core's flash-linear-attention~=0.4.0 range) autotunes on a
+    # non-argument key "STAGE", which Triton 3.9 (NGC PyTorch 26.11) rejects at import time.
+    "fla-core!=0.4.2",
     "subquadratic-ops-torch-cu13",
     # Native CUDA-13 FA4 prefill, validated with the 26.07 system Torch on GB300.
     "flash-attn-4[cu13]==4.0.0b27",
@@ -101,6 +104,11 @@ no-build-isolation-package = [
 # Learning: The 'sys_platform == "never"' hack is the correct way
 # to force uv to accept the container's pre-installed versions.
 override-dependencies = [
+    # Megatron-Core 0.18 [dev] pins nvidia-resiliency-ext==0.6.0, which has no cp314 wheels. 0.7.0 is the first
+    # release for Python 3.14 (NGC PyTorch 26.12); 0.7.1 drops `inprocess`, which Megatron-Bridge imports.
+    "nvidia-resiliency-ext==0.7.0",
+    # Megatron-Core 0.18 [dev] caps multi-storage-client <1; only the 1.x series publishes cp314 wheels.
+    "multi-storage-client>=1.3",
     "nvidia-modelopt[torch]>=0.37.0",
     "torch; sys_platform == 'never'",
     "torchvision; sys_platform == 'never'",

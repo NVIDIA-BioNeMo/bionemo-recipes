@@ -427,7 +427,7 @@ def test_non_streaming_dataset_produces_correct_batch_size(recipe_path):
     Should produce exactly 3 batches with shapes: [2, 2, 1].
     """
     distributed_config = DistributedConfig(rank=0, world_size=1)
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[

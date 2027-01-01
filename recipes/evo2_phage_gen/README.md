@@ -73,8 +73,8 @@ The [frozen rollout results](#frozen-rollout-results) are separate checkpoint ev
   --result-root "$PWD/results/phix174-8xh100-origin"
 ```
 
-Like the Evo 2 recipe, `.ci_build.sh` creates an editable Python 3.12 virtual
-environment with `--system-site-packages` and reuses the NVIDIA PyTorch
+Like the Evo 2 recipe, `.ci_build.sh` creates an editable virtual environment on the
+container's Python with `--system-site-packages` and reuses the NVIDIA PyTorch
 container's Torch, TorchVision, Triton, Transformer Engine, CUDA, and cuDNN
 stack. The two recipes share the same Evo 2 runtime pins and native-extension
 fallback; this recipe then adds NeMo-RL and phage workflow dependencies. The

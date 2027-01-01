@@ -49,7 +49,7 @@ def test_train(tmp_path, config_name, init_model_with_meta_device, device_mesh):
     # Initialize training config.
     recipe_dir = Path(__file__).parent
     training_ckpt_path = Path(tmp_path) / "test_train_checkpoints"
-    with initialize_config_dir(config_dir=str(recipe_dir / "config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_dir / "config"), version_base="1.3"):
         vit_config = compose(
             config_name=config_name,
             overrides=[

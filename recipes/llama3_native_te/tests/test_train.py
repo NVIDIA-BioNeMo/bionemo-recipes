@@ -62,7 +62,7 @@ def test_sanity_convergence_ddp_te(tmp_path, recipe_path):
     - Uses L0_sanity config with small model and few training steps
     """
     # Run the training script with Hydra configuration overrides
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -83,7 +83,7 @@ def test_sanity_convergence_ddp_te(tmp_path, recipe_path):
 
 def test_sanity_convergence_ddp_te_grad_acc(tmp_path, recipe_path):
     """Test DDP training with gradient accumulation."""
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -111,7 +111,7 @@ def test_sanity_convergence_ddp_hf(tmp_path, recipe_path):
     - Uses L0_sanity config with small model and few training steps
     """
     # Run the training script with Hydra configuration overrides
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -141,7 +141,7 @@ def test_sanity_convergence_fsdp2_te_bshd(tmp_path, recipe_path):
     - Uses L0_sanity config with small model and few training steps
     """
     # Run the training script with Hydra configuration overrides
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -168,7 +168,7 @@ def test_sanity_convergence_fsdp2_te_thd(tmp_path, recipe_path):
     - Uses L0_sanity config with small model and few training steps
     """
     # Run the training script with Hydra configuration overrides
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -187,7 +187,7 @@ def test_sanity_convergence_fsdp2_te_thd(tmp_path, recipe_path):
 
 def test_sanity_convergence_fsdp2_te_bshd_grad_acc(tmp_path, recipe_path):
     """Test FSDP2 training with BSHD format and gradient accumulation."""
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -208,7 +208,7 @@ def test_sanity_convergence_fsdp2_te_bshd_grad_acc(tmp_path, recipe_path):
 
 def test_sanity_convergence_fsdp2_te_thd_grad_acc(tmp_path, recipe_path):
     """Test FSDP2 training with THD format and gradient accumulation."""
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -239,7 +239,7 @@ def test_sanity_convergence_fsdp2_hf(tmp_path, recipe_path):
     - Uses L0_sanity config with small model and few training steps
     """
     # Run the training script with Hydra configuration overrides
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -269,7 +269,7 @@ def test_sanity_convergence_ddp_non_streaming_dataset(tmp_path, recipe_path):
     - Training converges similarly to streaming mode
     """
     # Run the training script with Hydra configuration overrides
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -297,7 +297,7 @@ def test_sanity_convergence_fsdp2_non_streaming_dataset(tmp_path, recipe_path):
     - Training converges similarly to streaming mode
     """
     # Run the training script with Hydra configuration overrides
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -325,7 +325,7 @@ def test_sanity_ddp_with_sequence_packing(tmp_path, recipe_path):
     - No errors occur during forward/backward passes
     """
     # Run the training script with Hydra configuration overrides
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -355,7 +355,7 @@ def test_sanity_fsdp2_with_sequence_packing(tmp_path, recipe_path):
     - No errors occur during forward/backward passes
     """
     # Run the training script with Hydra configuration overrides
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -379,7 +379,7 @@ def test_sanity_fsdp2_with_sequence_packing(tmp_path, recipe_path):
 
 def test_train_fsdp2_fp8_bshd(tmp_path, recipe_path):
     """Test that FSDP2 training works with FP8 enabled."""
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity_cp",
             overrides=[
@@ -399,7 +399,7 @@ def test_train_fsdp2_fp8_bshd(tmp_path, recipe_path):
 
 def test_train_fsdp2_fp8_thd(tmp_path, recipe_path):
     """Test that FSDP2 training works with FP8 enabled."""
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -421,7 +421,7 @@ def test_train_fsdp2_fp8_thd(tmp_path, recipe_path):
 @requires_datacenter_hardware
 def test_sanity_fsdp2_cp(tmp_path, recipe_path):
     """Test FSDP2 with context parallelism training on a single GPU (cp_size=1)."""
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity_cp",
             overrides=[
@@ -447,7 +447,7 @@ def test_sanity_convergence_fsdp2_te_fused_adam(tmp_path, recipe_path):
     - Training converges with FP32 master weights maintained by FusedAdam
     - FusedAdam handles FP32 master weights at the optimizer level (no MixedPrecisionPolicy needed)
     """
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -471,7 +471,7 @@ def test_sanity_convergence_fsdp2_te_fused_adam_fp8(tmp_path, recipe_path):
     This test validates FusedAdam works correctly alongside FP8 quantization,
     matching the approach used in the lingua 7B MXFP8 experiment config.
     """
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -497,7 +497,7 @@ def test_sanity_ddp_fp8_stats_logging(tmp_path, recipe_path):
     """Test that FP8 stats logging creates the expected log files."""
     fp8_log_dir = tmp_path / "fp8_stats_logs"
 
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -538,7 +538,7 @@ def test_sanity_fsdp2_fp8_stats_logging(tmp_path, recipe_path):
     """Test that FP8 stats logging works with FSDP2."""
     fp8_log_dir = tmp_path / "fp8_stats_logs"
 
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -565,7 +565,7 @@ def test_sanity_ddp_fp8_partial_layers_stats_logging(tmp_path, recipe_path):
     """Test DDP training with layer-wise FP8 stats (layers 1-3 only)."""
     quant_log_dir = tmp_path / "quant_stats_logs"
 
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -596,7 +596,7 @@ def test_sanity_fsdp2_fp8_partial_layers_stats_logging(tmp_path, recipe_path):
     """Test FSDP2 training with layer-wise FP8 stats (layers 1-3 only)."""
     quant_log_dir = tmp_path / "quant_stats_logs"
 
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[

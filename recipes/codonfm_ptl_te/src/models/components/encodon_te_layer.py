@@ -35,7 +35,6 @@ from transformer_engine.pytorch.jit import (
     bias_dropout_add_fused_inference,
     bias_dropout_add_fused_train,
     get_bias_dropout_add,
-    set_jit_fusion_options,
     warmup_jit_bias_dropout_add_all_dtypes,
 )
 from transformer_engine.pytorch.module import LayerNorm, LayerNormLinear, RMSNorm
@@ -46,6 +45,15 @@ from transformer_engine.pytorch.utils import (
     torch_get_autocast_gpu_dtype,
 )
 from transformers.activations import ACT2FN
+
+
+try:
+    from transformer_engine.pytorch.jit import set_jit_fusion_options
+except ImportError:  # Removed in Transformer Engine 2.22 along with the legacy TorchScript fusion settings.
+
+    def set_jit_fusion_options():
+        """No-op fallback for Transformer Engine versions without TorchScript fusion options."""
+
 
 # Modified MultiHeadAttention for Encodon, which adds an extra post-attention, pre-projection LayerNorm.
 # This LayerNorm will be fused to the linear projection.

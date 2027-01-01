@@ -19,6 +19,7 @@ Simplified dataset module that always shuffles after tokenization for best
 batch diversity. Supports both windowed and pre-chunked tokenization paths.
 """
 
+import functools
 import logging
 
 import datasets
@@ -37,6 +38,26 @@ from opengenome_collator import GenomicDataCollator
 
 
 logger = logging.getLogger(__name__)
+
+
+def _tokenize_with_windowing(examples, tokenizer, text_column, max_seq_length, stride):
+    """Tokenize nucleotide sequences with windowing (one-to-many mapping).
+
+    Defined at module level so it can be pickled by forkserver/spawn worker processes.
+    """
+    return tokenizer(
+        examples[text_column],
+        max_length=max_seq_length,
+        stride=stride,
+        truncation=True,
+        return_overflowing_tokens=True,
+        add_special_tokens=True,
+    )
+
+
+def _tokenize_direct(examples, tokenizer, text_column):
+    """Tokenize pre-chunked sequences directly, adding only BOS/EOS tokens."""
+    return tokenizer(examples[text_column], add_special_tokens=True, truncation=False)
 
 
 def create_tokenized_dataset(
@@ -96,33 +117,16 @@ def create_tokenized_dataset(
     tokenizer = AutoTokenizer.from_pretrained(tokenizer_name_or_path)
 
     if use_windowing:
-
-        def tokenize_with_windowing(examples):
-            """Tokenize nucleotide sequences with windowing (one-to-many mapping)."""
-            result = tokenizer(
-                examples[text_column],
-                max_length=max_seq_length,
-                stride=stride,
-                truncation=True,
-                return_overflowing_tokens=True,
-                add_special_tokens=True,
-            )
-            return result
-
-        tokenize_fn = tokenize_with_windowing
+        tokenize_fn = functools.partial(
+            _tokenize_with_windowing,
+            tokenizer=tokenizer,
+            text_column=text_column,
+            max_seq_length=max_seq_length,
+            stride=stride,
+        )
         logger.info(f"Using windowed tokenization: max_seq_length={max_seq_length}, stride={stride}")
     else:
-
-        def tokenize_direct(examples):
-            """Tokenize pre-chunked sequences directly, adding only BOS/EOS tokens."""
-            result = tokenizer(
-                examples[text_column],
-                add_special_tokens=True,
-                truncation=False,
-            )
-            return result
-
-        tokenize_fn = tokenize_direct
+        tokenize_fn = functools.partial(_tokenize_direct, tokenizer=tokenizer, text_column=text_column)
         logger.info("Using direct tokenization (pre-chunked dataset, no windowing)")
 
     tokenized_dataset = dataset.select_columns(text_column).map(

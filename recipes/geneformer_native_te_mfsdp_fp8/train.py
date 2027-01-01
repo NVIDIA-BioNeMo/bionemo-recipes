@@ -84,7 +84,7 @@ class DistributedConfig:
         return self.rank == 0
 
 
-@hydra.main(version_base="1.2", config_path="hydra_config", config_name="l0_sanity")
+@hydra.main(version_base="1.3", config_path="hydra_config", config_name="l0_sanity")
 def main(cfg: DictConfig) -> None:
     """Main training function that runs the distributed Geneformer training loop."""
     ckpt_dir = cfg.training.checkpoint_dir

@@ -13,6 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import functools
 import logging
 
 import datasets
@@ -29,6 +30,21 @@ from transformers.data.data_collator import DataCollatorForLanguageModeling
 
 
 logger = logging.getLogger(__name__)
+
+
+def _tokenize_with_windowing(examples, tokenizer, text_column, max_seq_length, stride):
+    """Tokenize text sequences with windowing (one-to-many mapping).
+
+    Defined at module level so it can be pickled by forkserver/spawn worker processes.
+    """
+    return tokenizer(
+        examples[text_column],
+        max_length=max_seq_length,
+        stride=stride,
+        truncation=True,
+        return_overflowing_tokens=True,
+        add_special_tokens=True,
+    )
 
 
 def create_tokenized_dataset(
@@ -71,19 +87,16 @@ def create_tokenized_dataset(
 
     tokenizer = AutoTokenizer.from_pretrained(tokenizer_name_or_path)
 
-    def tokenize_with_windowing(examples):
-        """Tokenize text sequences with windowing (one-to-many mapping)."""
-        return tokenizer(
-            examples[text_column],
-            max_length=max_seq_length,
-            stride=stride,
-            truncation=True,
-            return_overflowing_tokens=True,
-            add_special_tokens=True,
-        )
+    tokenize_fn = functools.partial(
+        _tokenize_with_windowing,
+        tokenizer=tokenizer,
+        text_column=text_column,
+        max_seq_length=max_seq_length,
+        stride=stride,
+    )
 
     tokenized_dataset = dataset.select_columns(text_column).map(
-        tokenize_with_windowing,
+        tokenize_fn,
         batched=True,
         batch_size=tokenize_batch_size,
         remove_columns=[text_column],
