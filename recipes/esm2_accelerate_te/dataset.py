@@ -16,9 +16,20 @@
 # Create the dataset -- here, we just use a simple parquet file with some raw protein sequences
 # stored in the repo itself to avoid external dependencies.
 
+import functools
+
 from datasets import IterableDataset, load_dataset
 from transformers import AutoTokenizer
 from transformers.data.data_collator import DataCollatorForLanguageModeling
+
+
+def _tokenize_function(examples, tokenizer, max_seq_length):
+    """Tokenize the protein sequences (module-level so forkserver/spawn workers can pickle it)."""
+    return tokenizer(
+        examples["sequence"],
+        truncation=True,
+        max_length=max_seq_length,
+    )
 
 
 def create_datasets_and_collator(
@@ -53,13 +64,7 @@ def create_datasets_and_collator(
 
     tokenizer = AutoTokenizer.from_pretrained(tokenizer_name)
 
-    def tokenize_function(examples):
-        """Tokenize the protein sequences."""
-        return tokenizer(
-            examples["sequence"],
-            truncation=True,
-            max_length=max_seq_length,
-        )
+    tokenize_function = functools.partial(_tokenize_function, tokenizer=tokenizer, max_seq_length=max_seq_length)
 
     train_dataset = train_dataset.map(
         tokenize_function,
