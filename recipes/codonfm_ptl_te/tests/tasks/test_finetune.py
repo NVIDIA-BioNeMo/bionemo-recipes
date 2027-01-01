@@ -13,10 +13,15 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from pathlib import Path
+import os
 from unittest.mock import MagicMock, patch
 
 from src.tasks import finetune as finetune_fn
+
+
+# Captured before patching: on Python 3.14, pathlib.Path.exists delegates to os.path.exists, so calling it
+# from a side effect of a patched os.path.exists recurses forever.
+_REAL_EXISTS = os.path.exists
 
 
 def _make_min_config():
@@ -50,7 +55,7 @@ def test_finetune_with_safetensors_loads_and_uses_none_ckpt(mock_exists, mock_tr
             return True
         if p == ckpt_path:
             return False
-        return Path(p).exists()
+        return _REAL_EXISTS(p)
 
     mock_exists.side_effect = _exists
     mock_load_checkpoint.return_value = {"state_dict": {"some": "weights"}}
@@ -94,7 +99,7 @@ def test_finetune_with_ckpt_loads_and_maybe_resumes(mock_exists, mock_trainer, m
             return True
         if p == ckpt_path:
             return False
-        return Path(p).exists()
+        return _REAL_EXISTS(p)
 
     mock_exists.side_effect = _exists
     mock_load_checkpoint.return_value = {"state_dict": {"model.layer": 1}}
