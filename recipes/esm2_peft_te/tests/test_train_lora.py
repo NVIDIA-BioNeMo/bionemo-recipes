@@ -23,7 +23,7 @@ def test_sanity_convergence_ddp(tmp_path, recipe_path):
     """Test that the main function can be invoked wrapping the model in DDP."""
 
     # Run the training script with Hydra configuration overrides
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -40,7 +40,7 @@ def test_sanity_convergence_ddp_non_streaming_dataset(tmp_path, recipe_path):
     """Test that the training script works with a non-streaming dataset."""
 
     # Run the training script with Hydra configuration overrides
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -61,7 +61,7 @@ def test_sanity_ddp_thd(tmp_path, monkeypatch, recipe_path):
         monkeypatch.setenv("NVTE_FUSED_ATTN", "0")
 
     # For DDP, we only check that the script can run successfully with THD, not convergence.
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[

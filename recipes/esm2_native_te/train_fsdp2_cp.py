@@ -38,7 +38,7 @@ logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
 
 
-@hydra.main(config_path="hydra_config", config_name="L0_sanity_cp", version_base="1.2")
+@hydra.main(config_path="hydra_config", config_name="L0_sanity_cp", version_base="1.3")
 def main(args: DictConfig) -> float | None:
     """Train ESM-2 with TE layers using fsdp2.
 

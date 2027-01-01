@@ -31,7 +31,7 @@ def set_seed():
 
 def test_sanity_convergence_fsdp2(tmp_path, recipe_path):
     """Test that CodonFM converges with FSDP2 on synthetic data."""
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -46,7 +46,7 @@ def test_sanity_convergence_fsdp2(tmp_path, recipe_path):
 
 def test_sanity_convergence_fsdp2_no_meta_device(tmp_path, recipe_path):
     """Test CodonFM without meta device initialization."""
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -64,7 +64,7 @@ def test_sanity_convergence_fsdp2_thd(tmp_path, monkeypatch, recipe_path):
     if torch.cuda.get_device_capability() == (12, 0):
         monkeypatch.setenv("NVTE_FUSED_ATTN", "0")
 
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -80,7 +80,7 @@ def test_sanity_convergence_fsdp2_thd(tmp_path, monkeypatch, recipe_path):
 
 def test_sanity_convergence_fsdp2_grad_acc(tmp_path, recipe_path):
     """Test CodonFM FSDP2 training with gradient accumulation."""
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -99,7 +99,7 @@ def test_sanity_convergence_fsdp2_thd_grad_acc(tmp_path, monkeypatch, recipe_pat
     if torch.cuda.get_device_capability() == (12, 0):
         monkeypatch.setenv("NVTE_FUSED_ATTN", "0")
 
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -116,7 +116,7 @@ def test_sanity_convergence_fsdp2_thd_grad_acc(tmp_path, monkeypatch, recipe_pat
 
 def test_sanity_convergence_fsdp2_fp8(tmp_path, recipe_path):
     """Test CodonFM with FP8 enabled for all layers."""
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -132,7 +132,7 @@ def test_sanity_convergence_fsdp2_fp8(tmp_path, recipe_path):
 
 def test_sanity_convergence_fsdp2_fp32_master_weights(tmp_path, recipe_path):
     """Test CodonFM with FP32 master weights."""
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[

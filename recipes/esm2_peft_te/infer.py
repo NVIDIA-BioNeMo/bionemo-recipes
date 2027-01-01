@@ -78,7 +78,7 @@ def _batched_inference(
     return predictions, sequences_to_sample_mapping
 
 
-@hydra.main(config_path="hydra_config", config_name="L0_sanity_infer", version_base="1.2")
+@hydra.main(config_path="hydra_config", config_name="L0_sanity_infer", version_base="1.3")
 def main(args: DictConfig):
     """Infer using a PEFT ESM-2 model.
 

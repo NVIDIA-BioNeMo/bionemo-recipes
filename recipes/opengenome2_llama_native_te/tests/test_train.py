@@ -38,7 +38,7 @@ def set_seed():
 
 def test_sanity_convergence_fsdp2_te_bshd(tmp_path, recipe_path):
     """Test that FSDP2 training converges with BSHD format."""
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -58,7 +58,7 @@ def test_sanity_convergence_fsdp2_te_bshd(tmp_path, recipe_path):
 
 def test_sanity_convergence_fsdp2_te_thd(tmp_path, recipe_path):
     """Test that FSDP2 training converges with THD format."""
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -78,7 +78,7 @@ def test_sanity_convergence_fsdp2_te_thd(tmp_path, recipe_path):
 
 def test_sanity_convergence_fsdp2_te_bshd_grad_acc(tmp_path, recipe_path):
     """Test FSDP2 training with BSHD format and gradient accumulation."""
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -99,7 +99,7 @@ def test_sanity_convergence_fsdp2_te_bshd_grad_acc(tmp_path, recipe_path):
 
 def test_sanity_convergence_fsdp2_te_thd_grad_acc(tmp_path, recipe_path):
     """Test FSDP2 training with THD format and gradient accumulation."""
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -122,7 +122,7 @@ def test_sanity_convergence_fsdp2_te_thd_grad_acc(tmp_path, recipe_path):
 
 def test_sanity_fsdp2_with_sequence_packing(tmp_path, recipe_path):
     """Test FSDP2 training with THD sequence packing."""
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -145,7 +145,7 @@ def test_sanity_fsdp2_with_sequence_packing(tmp_path, recipe_path):
 
 def test_train_fsdp2_fp8_bshd(tmp_path, recipe_path):
     """Test FSDP2 training with FP8 enabled in BSHD format."""
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -165,7 +165,7 @@ def test_train_fsdp2_fp8_bshd(tmp_path, recipe_path):
 
 def test_train_fsdp2_fp8_thd(tmp_path, recipe_path):
     """Test FSDP2 training with FP8 enabled in THD format."""
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -382,7 +382,7 @@ def test_train_fsdp2_fp32_master_weights_thd(tmp_path, recipe_path):
     blanket-casting RoPE embeddings (computed in FP32 via torch.autocast(enabled=False))
     down to BF16.
     """
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -406,7 +406,7 @@ def test_train_fsdp2_fp32_master_weights_thd(tmp_path, recipe_path):
 
 def test_sanity_fsdp2_cp(tmp_path, recipe_path):
     """Test FSDP2 with context parallelism on a single GPU (cp_size=1)."""
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity_cp",
             overrides=[

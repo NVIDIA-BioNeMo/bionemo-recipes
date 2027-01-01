@@ -40,7 +40,7 @@ def test_infer(monkeypatch, tmp_path, config_name):
     # Initialize inference config.
     recipe_dir = Path(__file__).parent
     test_ckpt_path = Path(tmp_path) / "test_infer_torch_checkpoint.pt"
-    with initialize_config_dir(config_dir=str(recipe_dir / "config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_dir / "config"), version_base="1.3"):
         vit_config = compose(
             config_name=config_name,
             overrides=[

@@ -47,7 +47,7 @@ def _compose_config(recipe_path: Path, tmp_path: Path, overrides: list[str] | No
         "checkpoint.resume_from_checkpoint=false",
         "wandb.mode=disabled",
     ]
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         return compose(config_name="L0_sanity", overrides=base + list(overrides or []))
 
 

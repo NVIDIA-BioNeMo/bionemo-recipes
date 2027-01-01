@@ -43,7 +43,7 @@ def test_sanity_convergence_mfsdp(tmp_path, recipe_path):
     """Test that the main function can be invoked with the correct arguments."""
 
     # Run the training script with Hydra configuration overrides
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -60,7 +60,7 @@ def test_sanity_convergence_ddp(tmp_path, recipe_path):
     """Test that the main function can be invoked wrapping the model in DDP."""
 
     # Run the training script with Hydra configuration overrides
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -77,7 +77,7 @@ def test_sanity_convergence_ddp_non_streaming_dataset(tmp_path, recipe_path):
     """Test that the training script works with a non-streaming dataset."""
 
     # Run the training script with Hydra configuration overrides
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -95,7 +95,7 @@ def test_sanity_convergence_fsdp2(tmp_path, recipe_path):
     """Test that the main function can be invoked wrapping the model in FSDP2."""
 
     # Run the training script with Hydra configuration overrides
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -111,7 +111,7 @@ def test_sanity_convergence_fsdp2(tmp_path, recipe_path):
 @requires_fp8
 def test_sanity_mfsdp_fp8(tmp_path, recipe_path):
     # For MFSDP, we only check that the script can run successfully with FP8, not convergence.
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -128,7 +128,7 @@ def test_sanity_mfsdp_fp8(tmp_path, recipe_path):
 @requires_fp8
 def test_sanity_ddp_fp8(tmp_path, recipe_path):
     # For DDP, we only check that the script can run successfully with FP8, not convergence.
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -147,7 +147,7 @@ def test_sanity_ddp_fp8_stats_logging(tmp_path, recipe_path):
     """Test that FP8 stats logging creates the expected log files."""
     fp8_log_dir = tmp_path / "fp8_stats_logs"
 
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -187,7 +187,7 @@ def test_sanity_ddp_fp8_partial_layers_stats_logging(tmp_path, recipe_path):
     """Test that layer-wise FP8 stats logging only collects stats for the specified FP8 layers."""
     fp8_log_dir = tmp_path / "fp8_stats_logs"
 
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -224,7 +224,7 @@ def test_sanity_fsdp2_fp8_partial_layers_stats_logging(tmp_path, recipe_path):
     """Test that layer-wise FP8 stats logging works with FSDP2 for a subset of layers."""
     fp8_log_dir = tmp_path / "fp8_stats_logs"
 
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -258,7 +258,7 @@ def test_sanity_fsdp2_fp8_partial_layers_stats_logging(tmp_path, recipe_path):
 @requires_fp8
 def test_sanity_convergence_fsdp2_fp8(tmp_path, recipe_path):
     """For FSDP2, we check that the script can run successfully with FP8 and check convergence."""
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -277,7 +277,7 @@ def test_sanity_fsdp2_fp8_stats_logging(tmp_path, recipe_path):
     """Test that FP8 stats logging works with FSDP2."""
     fp8_log_dir = tmp_path / "fp8_stats_logs"
 
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -313,7 +313,7 @@ def test_sanity_fsdp2_fp8_stats_logging(tmp_path, recipe_path):
 @pytest.mark.xfail(reason="MFSDP doesn't seem to support quantized_model_init (BIONEMO-3012)")
 def test_sanity_mfsdp_fp8_and_model_init(tmp_path, recipe_path):
     # For MFSDP, we only check that the script can run successfully with FP8, not convergence.
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -331,7 +331,7 @@ def test_sanity_mfsdp_fp8_and_model_init(tmp_path, recipe_path):
 @requires_fp8
 def test_sanity_ddp_fp8_and_model_init(tmp_path, recipe_path):
     # For DDP, we only check that the script can run successfully with FP8, not convergence.
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -349,7 +349,7 @@ def test_sanity_ddp_fp8_and_model_init(tmp_path, recipe_path):
 @requires_fp8
 def test_sanity_convergence_fsdp2_fp8_and_model_init(tmp_path, recipe_path):
     """For FSDP2, we check that the script can run successfully with FP8 and check convergence."""
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -371,7 +371,7 @@ def test_sanity_convergence_fsdp2_thd(tmp_path, monkeypatch, recipe_path):
         # but it's missing this THD implementation.
         monkeypatch.setenv("NVTE_FUSED_ATTN", "0")
 
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -393,7 +393,7 @@ def test_sanity_convergence_fsdp2_thd_fp8(tmp_path, monkeypatch, recipe_path):
         # but it's missing this THD implementation.
         monkeypatch.setenv("NVTE_FUSED_ATTN", "0")
 
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -415,7 +415,7 @@ def test_sanity_ddp_thd(tmp_path, monkeypatch, recipe_path):
         monkeypatch.setenv("NVTE_FUSED_ATTN", "0")
 
     # For DDP, we only check that the script can run successfully with THD, not convergence.
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -436,7 +436,7 @@ def test_sanity_mfsdp_thd(tmp_path, monkeypatch, recipe_path):
         monkeypatch.setenv("NVTE_FUSED_ATTN", "0")
 
     # For MFSDP, we only check that the script can run successfully with THD, not convergence.
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -458,7 +458,7 @@ def test_sanity_ddp_thd_fp8(tmp_path, monkeypatch, recipe_path):
         monkeypatch.setenv("NVTE_FUSED_ATTN", "0")
 
     # For DDP, we only check that the script can run successfully with THD, not convergence.
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -481,7 +481,7 @@ def test_sanity_mfsdp_thd_fp8(tmp_path, monkeypatch, recipe_path):
         monkeypatch.setenv("NVTE_FUSED_ATTN", "0")
 
     # For MFSDP, we only check that the script can run successfully with THD, not convergence.
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -497,7 +497,7 @@ def test_sanity_mfsdp_thd_fp8(tmp_path, monkeypatch, recipe_path):
 
 def test_sanity_convergence_fsdp2_no_meta_device(tmp_path, recipe_path):
     """Meta-device init is now enabled by default, so we test that the script can be invoked without it."""
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -514,7 +514,7 @@ def test_sanity_convergence_mfsdp_huggingface_model(tmp_path, recipe_path):
     """Test that the main function can be invoked with the correct arguments."""
 
     # Run the training script with Hydra configuration overrides
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -533,7 +533,7 @@ def test_sanity_convergence_ddp_huggingface_model(tmp_path, recipe_path):
     """Test that the main function can be invoked wrapping the model in DDP."""
 
     # Run the training script with Hydra configuration overrides
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -554,7 +554,7 @@ def test_sanity_convergence_fsdp2_huggingface_model(tmp_path, recipe_path):
     """Test that the main function can be invoked wrapping the model in FSDP2."""
 
     # Run the training script with Hydra configuration overrides
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -578,7 +578,7 @@ def test_sanity_ddp_thd_token_packing(tmp_path, monkeypatch, recipe_path):
         monkeypatch.setenv("NVTE_FUSED_ATTN", "0")
 
     # For DDP, we only check that the script can run successfully with THD, not convergence.
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -598,7 +598,7 @@ def test_sanity_mfsdp_thd_token_packing(tmp_path, monkeypatch, recipe_path):
         # but it's missing this THD implementation.
         monkeypatch.setenv("NVTE_FUSED_ATTN", "0")
 
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -618,7 +618,7 @@ def test_sanity_fsdp2_thd_token_packing(tmp_path, monkeypatch, recipe_path):
         # but it's missing this THD implementation.
         monkeypatch.setenv("NVTE_FUSED_ATTN", "0")
 
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[
@@ -633,7 +633,7 @@ def test_sanity_fsdp2_thd_token_packing(tmp_path, monkeypatch, recipe_path):
 
 
 def test_sanity_ddp_thd_token_packing_huggingface_model(tmp_path, recipe_path):
-    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.2"):
+    with initialize_config_dir(config_dir=str(recipe_path / "hydra_config"), version_base="1.3"):
         sanity_config = compose(
             config_name="L0_sanity",
             overrides=[

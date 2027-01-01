@@ -86,7 +86,7 @@ def _init_master_weights_from_high_precision(
         logger.info("Initialized %d master weight(s) from high-precision init values", count)
 
 
-@hydra.main(config_path="hydra_config", config_name="L0_sanity_cp", version_base="1.2")
+@hydra.main(config_path="hydra_config", config_name="L0_sanity_cp", version_base="1.3")
 def main(args: DictConfig) -> float | None:
     """Train Llama3 with TE layers using FSDP2 with Context Parallelism.
 

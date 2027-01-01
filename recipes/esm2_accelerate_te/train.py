@@ -48,7 +48,7 @@ def _disable_te_attention_backend_compilation() -> None:
 _disable_te_attention_backend_compilation()
 
 
-@hydra.main(config_path="hydra_config", config_name="L0_sanity", version_base="1.2")
+@hydra.main(config_path="hydra_config", config_name="L0_sanity", version_base="1.3")
 def main(args: DictConfig):
     """Entrypoint."""
     # Initialize Accelerate's distributed state early so torch device is set per process
